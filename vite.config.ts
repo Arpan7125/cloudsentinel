@@ -12,7 +12,8 @@ import path from 'path'
 const API_TARGET = process.env.CLOUDSENTINEL_API_URL ?? 'http://localhost:3001'
 
 const proxy = {
-  '/api': { target: API_TARGET, changeOrigin: true },
+  // xfwd adds X-Forwarded-For so the server records the real client address.
+  '/api': { target: API_TARGET, changeOrigin: true, xfwd: true },
   '/ws': { target: API_TARGET.replace(/^http/, 'ws'), ws: true, changeOrigin: true },
 }
 

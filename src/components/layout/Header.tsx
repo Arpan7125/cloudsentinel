@@ -26,6 +26,7 @@ const routeLabels: Record<string, { title: string; description: string }> = {
   '/compliance': { title: 'Compliance', description: 'Control assessments' },
   '/predictions': { title: 'Anomaly Detection', description: 'Heuristic scoring' },
   '/audit-log': { title: 'Audit Log', description: 'Recorded activity trail' },
+  '/account': { title: 'Account', description: 'Sign-in security' },
 };
 
 const wsTone = {
@@ -202,6 +203,9 @@ export function Header() {
               <p className="text-xs text-foreground-muted">{user?.role ?? 'No role'}</p>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
+            <DropdownMenuItem className="cursor-pointer" onClick={() => navigate('/account')}>
+              Account security
+            </DropdownMenuItem>
             <DropdownMenuItem className="cursor-pointer text-destructive" onClick={handleLogout}>
               Sign out
             </DropdownMenuItem>

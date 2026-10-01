@@ -54,6 +54,18 @@ export interface TrustSession {
   status: 'active' | 'revoked';
   createdAt: string;
   expiresAt: string;
+  /** Null until a device agent has reported posture for this session. */
+  devicePosture: { source: string; hostname: string | null; reportedAt: string } | null;
+}
+
+export interface MfaStatus {
+  enabled: boolean;
+  method: 'TOTP' | null;
+}
+
+export interface MfaSetupResponse {
+  secret: string;
+  otpauthUri: string;
 }
 
 export interface TEEWorkload {

@@ -1,16 +1,16 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import { ApiResponse } from '../middleware/responseEnvelope.js';
-import { validate, loginSchema } from '../middleware/validate.js';
+import { validate, loginSchema, mfaCodeSchema } from '../middleware/validate.js';
 import { loginLimiter } from '../middleware/rateLimit.js';
-import { signToken, signRefreshToken, verifyToken } from '../middleware/auth.js';
+import { signToken, signRefreshToken, verifyToken, requireAuth } from '../middleware/auth.js';
 import { getDb } from '../db.js';
 
-export function createAuthRoutes(auditService, sessionService) {
+export function createAuthRoutes(auditService, sessionService, mfaService) {
   const router = Router();
 
   router.post('/login', loginLimiter, validate(loginSchema), async (req, res, next) => {
-    const { username, password } = req.body;
+    const { username, password, code } = req.body;
     try {
       const db = getDb();
       const user = db.prepare('SELECT * FROM users WHERE username=?').get(username);
@@ -27,9 +27,32 @@ export function createAuthRoutes(auditService, sessionService) {
         return res.status(401).json(ApiResponse.error('Invalid username or password', 'ERR_UNAUTHORIZED', 401));
       }
 
+      // Accounts with TOTP enabled need a valid, unused code as well.
+      const mfaRequired = mfaService.isEnabled(user);
+      if (mfaRequired) {
+        if (!code) {
+          return res.status(401).json(ApiResponse.error(
+            'Enter the 6-digit code from your authenticator app.', 'ERR_MFA_REQUIRED', 401
+          ));
+        }
+        if (!mfaService.verifyLogin(user, code)) {
+          auditService.log({
+            actor: username,
+            action: 'AUTH_LOGIN_FAILURE',
+            outcome: 'FAILURE',
+            ipAddress: req.ip,
+            requestId: req.id,
+            meta: { reason: 'Invalid or reused MFA code' }
+          });
+          return res.status(401).json(ApiResponse.error(
+            'That code is not valid. Wait for a new code and try again.', 'ERR_MFA_INVALID', 401
+          ));
+        }
+      }
+
       // Every login opens a Zero-Trust session; its id travels in both tokens so
       // revoking the session (or logging out) invalidates them.
-      const session = sessionService.startFromLogin(user, req.ip);
+      const session = sessionService.startFromLogin(user, req.ip, { mfaVerified: mfaRequired });
       const payload = { id: user.id, username: user.username, role: user.role, sid: session.id };
       const token = signToken(payload);
       const refreshToken = signRefreshToken(payload);
@@ -49,7 +72,7 @@ export function createAuthRoutes(auditService, sessionService) {
         requestId: req.id,
         targetType: 'session',
         targetId: session.id,
-        meta: { role: user.role, trustScore: session.trustScore }
+        meta: { role: user.role, trustScore: session.trustScore, mfa: mfaRequired ? 'TOTP' : 'none' }
       });
 
       res.json(ApiResponse.success({
@@ -85,6 +108,46 @@ export function createAuthRoutes(auditService, sessionService) {
       res.json(ApiResponse.success({ token, expiresIn: 900 }));
     } catch {
       res.status(401).json(ApiResponse.error('Invalid refresh token', 'ERR_UNAUTHORIZED', 401));
+    }
+  });
+
+  // ---- Two-factor enrolment (signed-in user, for their own account) ----
+
+  router.get('/mfa', requireAuth, (req, res, next) => {
+    try {
+      res.json(ApiResponse.success(mfaService.status(req.user.id)));
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/mfa/setup', requireAuth, (req, res, next) => {
+    try {
+      res.json(ApiResponse.success(mfaService.beginSetup(req.user.id, req.audit)));
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/mfa/enable', requireAuth, loginLimiter, validate(mfaCodeSchema), (req, res, next) => {
+    try {
+      if (!mfaService.enable(req.user.id, req.body.code, req.audit)) {
+        return res.status(400).json(ApiResponse.error('That code is not valid. Check the time on your phone and try again.', 'ERR_MFA_INVALID', 400));
+      }
+      res.json(ApiResponse.success({ enabled: true, method: 'TOTP' }));
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/mfa/disable', requireAuth, loginLimiter, validate(mfaCodeSchema), (req, res, next) => {
+    try {
+      if (!mfaService.disable(req.user.id, req.body.code, req.audit)) {
+        return res.status(400).json(ApiResponse.error('That code is not valid.', 'ERR_MFA_INVALID', 400));
+      }
+      res.json(ApiResponse.success({ enabled: false, method: null }));
+    } catch (err) {
+      next(err);
     }
   });
 

@@ -26,6 +26,12 @@ export function validate(schema) {
 export const loginSchema = z.object({
   username: z.string().min(1, 'Username is required'),
   password: z.string().min(1, 'Password is required'),
+  // Six-digit TOTP code; required only for accounts with MFA enabled.
+  code: z.string().regex(/^\d{6}$/, 'Code must be 6 digits').optional(),
+});
+
+export const mfaCodeSchema = z.object({
+  code: z.string().regex(/^\d{6}$/, 'Code must be 6 digits'),
 });
 
 export const emailConfigSchema = z.object({

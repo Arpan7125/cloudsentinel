@@ -5,6 +5,14 @@ import { NotFoundError, ConflictError } from '../middleware/errorHandler.js';
 /** Lifetime of a login session; matches the refresh-token lifetime. */
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
+const isLoopback = (ip) => ip === '::1' || /^(::ffff:)?127\./.test(ip);
+
+/** Whether two addresses identify the same machine (any loopback form counts as one). */
+function sameMachine(a, b) {
+  if (isLoopback(a) && isLoopback(b)) return true;
+  return a.replace(/^::ffff:/, '') === b.replace(/^::ffff:/, '');
+}
+
 /** Loopback and private (RFC 1918 / RFC 4193) addresses, i.e. the internal network. */
 function isInternalAddress(ip) {
   const v4 = ip.replace(/^::ffff:/, '');
@@ -27,17 +35,18 @@ export class SessionService {
   /**
    * Opens a Zero-Trust session for a successful login and scores it.
    *
-   * Only what the server can observe is recorded. A password login carries no
-   * MFA factor and no device posture (EDR, disk encryption, patch level), so
-   * those are stored as absent, and the engine scores them accordingly. That
-   * is the zero-trust position: an unverified device earns no device trust.
+   * Only what the server can observe is recorded. MFA is "verified" only when
+   * the login included a valid TOTP code. Device posture (EDR, disk
+   * encryption, patch level) is absent until a device agent reports it (see
+   * applyDevicePosture), and the engine scores it accordingly. That is the
+   * zero-trust position: an unverified device earns no device trust.
    * The network segment is "vpc" for loopback/private source addresses and
    * "internet" otherwise; IP reputation is "unknown" because no reputation
    * feed is connected. Location is left empty because no geolocation lookup is
    * configured, and geo-velocity is 0 because there is no prior location to
    * travel from.
    */
-  startFromLogin(user, ipAddress) {
+  startFromLogin(user, ipAddress, { mfaVerified = false } = {}) {
     const now = new Date();
     const ip = ipAddress || 'unknown';
     const attributes = {
@@ -48,8 +57,9 @@ export class SessionService {
       ipAddress: ip,
       location: '',
       deviceStatus: 'non-compliant',
-      mfaStatus: 'none',
-      mfaMethod: 'none',
+      // TOTP is the only second factor this platform verifies.
+      mfaStatus: mfaVerified ? 'verified' : 'none',
+      mfaMethod: mfaVerified ? 'TOTP' : 'none',
       role: user.role,
       edrActive: false,
       diskEncrypted: false,
@@ -64,6 +74,59 @@ export class SessionService {
 
     const scores = this.zta.evaluateTrust(attributes);
     return this.repo.create({ ...attributes, scores });
+  }
+
+  /**
+   * Applies a device agent's posture report to the reporting user's active
+   * sessions from the same address, rescoring each one.
+   *
+   * Matching on source address binds the report to the machine the browser is
+   * running on: an agent on one laptop cannot raise the trust of a session
+   * opened from another. A device is "compliant" only when endpoint protection
+   * is running, the system disk is encrypted, and patches are no more than one
+   * cycle behind.
+   */
+  applyDevicePosture(report, sourceIp, auditCtx) {
+    const sessions = this.repo.findAll({ status: 'active' })
+      .filter((s) => s.username === report.username && sameMachine(s.ipAddress, sourceIp));
+
+    const posture = {
+      edrActive: report.edrActive,
+      diskEncrypted: report.diskEncrypted === true,
+      osPatch: report.osPatch,
+      deviceStatus: report.edrActive && report.diskEncrypted === true && ['current', '1-behind'].includes(report.osPatch)
+        ? 'compliant'
+        : 'non-compliant',
+      source: report.source,
+      hostname: report.hostname,
+      reportedAt: new Date().toISOString(),
+    };
+
+    const updated = sessions.map((session) => {
+      const scores = this.zta.evaluateTrust({ ...session, ...posture });
+      const result = this.repo.applyPosture(session.id, posture, scores);
+      if (scores.total !== session.trustScore) {
+        this.eventBus.emit(Events.TRUST_SCORE_CHANGE, {
+          sessionId: session.id,
+          username: session.username,
+          oldScore: session.trustScore,
+          newScore: scores.total,
+          timestamp: posture.reportedAt,
+        });
+      }
+      return result;
+    });
+
+    this.audit.log({
+      ...auditCtx,
+      action: 'DEVICE_POSTURE_REPORTED',
+      targetType: 'session',
+      targetId: updated.map((s) => s.id).join(',') || null,
+      outcome: updated.length > 0 ? 'SUCCESS' : 'FAILURE',
+      meta: { username: report.username, ...posture, details: report.details ?? null, sessionsUpdated: updated.length },
+    });
+
+    return updated;
   }
 
   /** Whether a token's session may still be used. */

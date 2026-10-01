@@ -35,6 +35,23 @@ export class SessionRepository {
     return this.findById(fields.id);
   }
 
+  /** Stores agent-reported device posture and the scores recomputed from it. */
+  applyPosture(id, posture, scores) {
+    this.db.prepare(`UPDATE trust_sessions SET
+        device_status=?, edr_active=?, disk_encrypted=?, os_patch=?,
+        posture_source=?, posture_hostname=?, posture_reported_at=?,
+        trust_score=?, score_identity=?, score_device=?, score_behavior=?, score_network=?,
+        updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
+      WHERE id=?`)
+      .run(
+        posture.deviceStatus, posture.edrActive ? 1 : 0, posture.diskEncrypted ? 1 : 0, posture.osPatch,
+        posture.source, posture.hostname ?? null, posture.reportedAt,
+        scores.total, scores.identity, scores.device, scores.behavior, scores.network,
+        id,
+      );
+    return this.findById(id);
+  }
+
   /** Marks sessions past their expiry as revoked. Returns how many changed. */
   expireStale(nowIso = new Date().toISOString()) {
     const stale = this.db.prepare("SELECT id FROM trust_sessions WHERE status='active' AND expires_at < ?").all(nowIso);
@@ -102,6 +119,11 @@ export class SessionRepository {
       loginHour: row.login_hour, trustScore: row.trust_score,
       subScores: { identity: row.score_identity, device: row.score_device, behavior: row.score_behavior, network: row.score_network },
       status: row.status, createdAt: row.created_at, expiresAt: row.expires_at,
+      // Null until a device agent reports; the posture fields above are then
+      // unverified defaults recorded at sign-in.
+      devicePosture: row.posture_reported_at
+        ? { source: row.posture_source, hostname: row.posture_hostname, reportedAt: row.posture_reported_at }
+        : null,
     };
   }
 }

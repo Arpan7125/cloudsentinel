@@ -13,7 +13,9 @@ and nothing reports a security verdict without a real verification behind it.
 | Capability | Status | How |
 | --- | --- | --- |
 | **Post-quantum cryptography** | **Real** | ML-KEM-768 (FIPS 203) and ML-DSA-65 (FIPS 204) executed in-process via [`@noble/post-quantum`](https://github.com/paulmillr/noble-post-quantum). The PQC page runs a genuine keygen → encapsulate → decapsulate and a sign/verify with a tampered-message negative control, and reports the measured byte sizes and timings. |
-| **Zero-Trust trust scoring** | **Real** | `T = 0.30·Identity + 0.25·Device + 0.25·Behaviour + 0.20·Network`, computed from each session's stored attributes. Drives the posture cards and the policy evaluation tool. |
+| **Zero-Trust trust scoring** | **Real** | `T = 0.30·Identity + 0.25·Device + 0.25·Behaviour + 0.20·Network`, computed from each session's stored attributes and re-evaluated every 30 s. Every sign-in opens a session; revoking it or signing out invalidates its tokens immediately. Drives the posture cards and the policy evaluation tool. |
+| **Two-factor authentication** | **Real, opt-in per account** | TOTP (RFC 6238) implemented on `node:crypto` and checked against the RFC test vectors. Secrets are stored AES-256-GCM encrypted; used codes cannot be replayed. Set up under *Account security*. A session counts as MFA-verified only if its sign-in included a valid code. |
+| **Device posture** | **Real, opt-in** | `scripts/device-posture-agent.mjs` reads Windows' own status — antivirus/endpoint protection (Security Center), BitLocker on the system drive, days since the last update — and reports it to `POST /api/v1/device-posture` with `DEVICE_POSTURE_SECRET`. Reports apply only to the user's sessions from the same machine. Unreadable values count as unverified. |
 | **Cloud event ingestion** | **Real, opt-in** | `POST /api/v1/events/cloud` parses AWS GuardDuty Findings (via EventBridge) and GCP Pub/Sub push messages. Unrecognised payloads are rejected with 400. Requires `CLOUD_EVENTS_SECRET`; returns 503 until set. |
 | **Anomaly detection** | **Real heuristic** — not ML | Documented rules with fixed weights over live sessions and threats. There is no trained model, no training set, and therefore no precision/recall/F1 — computing those needs ground-truth labels this platform does not have. |
 | **Audit trail** | **Real** | Append-only SQLite table with request-ID correlation. Not cryptographically signed. |
@@ -39,14 +41,36 @@ and `ADMIN_PASSWORD`. Then:
 npm run dev:full
 ```
 
-Front end on `http://localhost:5173`, API on `http://localhost:3001`.
+Open the dashboard at `http://localhost:5173`. Vite proxies `/api` and the `/ws`
+event stream to the API on port 3001, so the browser only ever talks to one origin.
+
+Tests (`npm run test`) run against a throwaway database in the temp directory and
+never touch `cloudsential.db`.
 
 To re-create the database from scratch, delete `cloudsential.db` and restart.
 
 ## Optional integrations
 
 Each is off unless its variables are set, and each reports its own availability
-through `GET /api/v1/events/status` and `GET /api/v1/attestation/status`.
+through `GET /api/v1/events/status`, `GET /api/v1/attestation/status` and
+`GET /api/v1/device-posture/status`.
+
+**Two-factor authentication** — no configuration needed. Sign in, open the account
+menu → *Account security*, add the key to an authenticator app, and confirm a code.
+From the next sign-in, the session's identity score no longer carries the
+80-point no-MFA penalty.
+
+**Device posture agent** — set `DEVICE_POSTURE_SECRET` in `.env`, restart the API,
+sign in from the browser, then on the same Windows machine run:
+
+```bash
+node scripts/device-posture-agent.mjs --user admin
+```
+
+Add `--interval 300` to re-report every five minutes. The agent prints each reading
+and the resulting score. A device is *compliant* only if endpoint protection is
+running, the system drive is BitLocker-encrypted, and the last update is at most
+65 days old.
 
 **Cloud event ingestion** — set `CLOUD_EVENTS_SECRET`, then post with the secret in
 the `X-CloudSentinel-Token` header. See [CLOUD_INTEGRATION.md](CLOUD_INTEGRATION.md)

@@ -19,6 +19,7 @@ const Compliance  = lazy(() => import('@/pages/Compliance'));
 const Predictions = lazy(() => import('@/pages/Predictions'));
 const AuditLog    = lazy(() => import('@/pages/AuditLog'));
 const Login       = lazy(() => import('@/pages/Login'));
+const Account     = lazy(() => import('@/pages/Account'));
 
 function PageSkeleton() {
   return (
@@ -89,6 +90,9 @@ export default function App() {
               } />
               <Route path="audit-log" element={
                 <Suspense fallback={<PageSkeleton />}><AuditLog /></Suspense>
+              } />
+              <Route path="account" element={
+                <Suspense fallback={<PageSkeleton />}><Account /></Suspense>
               } />
             </Route>
             {/* 404 catch-all */}

@@ -13,6 +13,9 @@ export default function Login() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  // Set once the server says this account needs a TOTP code.
+  const [needsCode, setNeedsCode] = useState(false);
+  const [code, setCode] = useState('');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
@@ -30,10 +33,16 @@ export default function Login() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ username, password }),
+        body: JSON.stringify({ username, password, ...(needsCode ? { code } : {}) }),
       });
 
       const envelope = await response.json();
+      if (envelope.error?.code === 'ERR_MFA_REQUIRED') {
+        setNeedsCode(true);
+        toast.info('Enter the 6-digit code from your authenticator app.');
+        return;
+      }
+      if (envelope.error?.code === 'ERR_MFA_INVALID') setCode('');
       if (!response.ok || envelope.success === false) {
         throw new Error(envelope.error?.message ?? 'Invalid username or password');
       }
@@ -138,6 +147,26 @@ export default function Login() {
                 </button>
               </div>
             </div>
+
+            {needsCode && (
+              <div className="space-y-1.5">
+                <label htmlFor="login-code" className="metric-label block">Authenticator code</label>
+                <input
+                  id="login-code"
+                  name="code"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  pattern="\d{6}"
+                  maxLength={6}
+                  required
+                  autoFocus
+                  value={code}
+                  onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
+                  className={cn(fieldClass, 'font-mono tracking-[0.4em]')}
+                  disabled={loading}
+                />
+              </div>
+            )}
 
             <Button type="submit" className="w-full gap-2" disabled={loading}>
               {loading && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}

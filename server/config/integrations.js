@@ -44,6 +44,22 @@ export function getIntegrationStatus() {
     },
 
     /**
+     * Device posture reported by an endpoint agent (scripts/device-posture-agent.mjs)
+     * that reads the operating system's own security status. Requires a shared
+     * secret so posture cannot be asserted by an arbitrary caller.
+     */
+    devicePosture: {
+      id: 'devicePosture',
+      label: 'Device Posture Agent',
+      configured: Boolean(process.env.DEVICE_POSTURE_SECRET),
+      provider: null,
+      requires: ['DEVICE_POSTURE_SECRET'],
+      detail:
+        'Endpoint protection, disk encryption and patch level are reported by an agent on the '
+        + 'signed-in device. Without it, sessions carry no device posture and earn no device trust.',
+    },
+
+    /**
      * Post-quantum cryptography. Computed locally by @noble/post-quantum, so it
      * needs no external service and is always available.
      */

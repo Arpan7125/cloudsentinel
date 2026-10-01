@@ -21,6 +21,8 @@ import type {
   PqcServiceUpdateRequest,
   ComplianceControlCreateRequest,
   PolicyCreateRequest,
+  MfaStatus,
+  MfaSetupResponse,
 } from '@/types/api';
 import type { ComplianceControl, ComplianceFrameworkSummary, ZtaPolicy } from '@/types/security';
 
@@ -184,6 +186,24 @@ export function useAuditLogs(filters?: { actor?: string; action?: string; limit?
   });
 }
 
+/** Whether the signed-in account has a TOTP second factor. */
+export function useMfaStatus() {
+  return useQuery({
+    queryKey: ['mfa'],
+    queryFn: () => apiClient<MfaStatus>('/auth/mfa'),
+    staleTime: 60 * 1000,
+  });
+}
+
+/** Whether the device posture agent can report to this server. */
+export function useDevicePostureStatus() {
+  return useQuery({
+    queryKey: ['device-posture-status'],
+    queryFn: () => apiClient<{ configured: boolean; requires: string[]; detail: string }>('/device-posture/status'),
+    staleTime: 5 * 60 * 1000,
+  });
+}
+
 /** The saved alert recipient, or null if none is configured. */
 export function useAlertRecipient() {
   return useQuery({
@@ -197,6 +217,34 @@ export function useAlertRecipient() {
 // ============================================================
 // Mutations
 // ============================================================
+
+export function useBeginMfaSetup() {
+  return useMutation({
+    mutationFn: async () => apiClient<MfaSetupResponse>('/auth/mfa/setup', { method: 'POST' }),
+    onError: (error: Error) => {
+      toast.error(`Could not start setup: ${error.message}`);
+    },
+  });
+}
+
+export function useConfirmMfa(action: 'enable' | 'disable') {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (code: string) =>
+      apiClient<MfaStatus>(`/auth/mfa/${action}`, { method: 'POST', body: JSON.stringify({ code }) }),
+    onSuccess: (status) => {
+      queryClient.setQueryData(['mfa'], status);
+      toast.success(
+        status.enabled
+          ? 'Two-factor authentication is on. It applies from your next sign-in.'
+          : 'Two-factor authentication is off.'
+      );
+    },
+    onError: (error: Error) => {
+      toast.error(error.message);
+    },
+  });
+}
 
 export function useSaveAlertRecipient() {
   const queryClient = useQueryClient();

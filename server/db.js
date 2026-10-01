@@ -298,6 +298,36 @@ class SqlJsDatabaseWrapper {
   }
 }
 
+/**
+ * Additive schema migrations. Each entry adds a nullable column if it is
+ * missing, so existing databases upgrade in place without losing data.
+ */
+const COLUMN_MIGRATIONS = [
+  // TOTP second factor. The secret is stored encrypted (see lib/totp.js).
+  ['users', 'totp_secret', 'TEXT'],
+  ['users', 'totp_enabled', 'INTEGER NOT NULL DEFAULT 0'],
+  ['users', 'totp_last_step', 'INTEGER'],
+  // Who reported a session's device posture, and when. Null means no device
+  // agent has reported, so the posture fields are unverified.
+  ['trust_sessions', 'posture_source', 'TEXT'],
+  ['trust_sessions', 'posture_hostname', 'TEXT'],
+  ['trust_sessions', 'posture_reported_at', 'TEXT'],
+];
+
+function migrate(dbInstance) {
+  let changed = false;
+  for (const [table, column, type] of COLUMN_MIGRATIONS) {
+    const info = dbInstance.exec(`PRAGMA table_info(${table})`)[0];
+    const columns = info ? info.values.map((row) => row[1]) : [];
+    if (!columns.includes(column)) {
+      dbInstance.run(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+      console.log(`[DB] Migration: added ${table}.${column}`);
+      changed = true;
+    }
+  }
+  if (changed) saveDb(dbInstance);
+}
+
 let _db = null;
 
 export async function initDb() {
@@ -310,11 +340,13 @@ export async function initDb() {
     console.log(`[DB] Loading existing database from ${DB_PATH}`);
     const fileBuffer = fs.readFileSync(DB_PATH);
     dbInstance = new SQL.Database(fileBuffer);
+    migrate(dbInstance);
     _db = new SqlJsDatabaseWrapper(dbInstance);
   } else {
     console.log('[DB] Creating new database with empty tables...');
     dbInstance = new SQL.Database();
     dbInstance.run(SCHEMA_SQL);
+    migrate(dbInstance);
     _db = new SqlJsDatabaseWrapper(dbInstance);
     await bootstrapAdminUser(_db);
     saveDb(dbInstance);

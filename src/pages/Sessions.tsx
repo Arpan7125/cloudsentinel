@@ -4,7 +4,7 @@ import { motion, useReducedMotion, AnimatePresence } from 'framer-motion';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { useSessions, useRevokeSession } from '@/hooks/useApi';
+import { useSessions, useRevokeSession, useDevicePostureStatus } from '@/hooks/useApi';
 import { formatRelativeTime, cn } from '@/lib/utils';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { MetricValue } from '@/components/shared/NotConfigured';
@@ -24,6 +24,7 @@ export default function Sessions() {
   const reduced = useReducedMotion() ?? false;
   const { data: sessions, isLoading, isError, refetch, isFetching } = useSessions();
   const revoke = useRevokeSession();
+  const { data: postureIntegration } = useDevicePostureStatus();
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const selectedSession = sessions?.find((s) => s.id === selectedId) ?? null;
@@ -101,9 +102,14 @@ export default function Sessions() {
       >
         <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
         <p className="leading-relaxed">
-          Sessions record only what the server observes at sign-in. A password sign-in carries no MFA factor and
-          no device posture (EDR, disk encryption, patch level), so the engine gives those components no trust —
-          an unverified device earns none. Location stays empty because no geolocation service is connected.
+          Sessions record only what the server can verify. MFA counts only when the sign-in included a valid
+          authenticator code (set it up under Account security). Device posture — endpoint protection, disk
+          encryption, patch level — counts only once the device agent on the signed-in machine reports it
+          {postureIntegration && !postureIntegration.configured
+            ? '; the agent is not enabled on this server (set DEVICE_POSTURE_SECRET)'
+            : ' (scripts/device-posture-agent.mjs)'}
+          . Until then an unverified device earns no device trust. Location stays empty because no geolocation
+          service is connected.
         </p>
       </div>
 
@@ -281,6 +287,20 @@ export default function Sessions() {
                     </dd>
                   </div>
                 ))}
+
+                <div className="sm:col-span-2 lg:col-span-4">
+                  <dt className="metric-label">Device posture</dt>
+                  <dd className="mt-1 text-xs text-foreground-muted">
+                    {selectedSession.devicePosture
+                      ? `Reported by ${selectedSession.devicePosture.source}`
+                        + (selectedSession.devicePosture.hostname ? ` on ${selectedSession.devicePosture.hostname}` : '')
+                        + ` ${formatRelativeTime(selectedSession.devicePosture.reportedAt)}: endpoint protection `
+                        + `${selectedSession.edrActive ? 'active' : 'not active'}, disk `
+                        + `${selectedSession.diskEncrypted ? 'encrypted' : 'not encrypted or unverified'}, patches `
+                        + selectedSession.osPatch
+                      : 'Not reported — no device agent has reported for this session.'}
+                  </dd>
+                </div>
 
                 <div className="sm:col-span-2 lg:col-span-4">
                   <dt className="metric-label">Session started</dt>
