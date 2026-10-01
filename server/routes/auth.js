@@ -1,0 +1,123 @@
+import { Router } from 'express';
+import bcrypt from 'bcryptjs';
+import { ApiResponse } from '../middleware/responseEnvelope.js';
+import { validate, loginSchema } from '../middleware/validate.js';
+import { loginLimiter } from '../middleware/rateLimit.js';
+import { signToken, signRefreshToken, verifyToken } from '../middleware/auth.js';
+import { getDb } from '../db.js';
+
+export function createAuthRoutes(auditService, sessionService) {
+  const router = Router();
+
+  router.post('/login', loginLimiter, validate(loginSchema), async (req, res, next) => {
+    const { username, password } = req.body;
+    try {
+      const db = getDb();
+      const user = db.prepare('SELECT * FROM users WHERE username=?').get(username);
+      
+      if (!user || !(await bcrypt.compare(password, user.password_hash))) {
+        auditService.log({
+          actor: username,
+          action: 'AUTH_LOGIN_FAILURE',
+          outcome: 'FAILURE',
+          ipAddress: req.ip,
+          requestId: req.id,
+          meta: { reason: 'Invalid credentials' }
+        });
+        return res.status(401).json(ApiResponse.error('Invalid username or password', 'ERR_UNAUTHORIZED', 401));
+      }
+
+      // Every login opens a Zero-Trust session; its id travels in both tokens so
+      // revoking the session (or logging out) invalidates them.
+      const session = sessionService.startFromLogin(user, req.ip);
+      const payload = { id: user.id, username: user.username, role: user.role, sid: session.id };
+      const token = signToken(payload);
+      const refreshToken = signRefreshToken(payload);
+
+      // Store refresh token as secure httpOnly cookie
+      res.cookie('cs-refresh-token', refreshToken, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'strict',
+        maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
+      });
+
+      auditService.log({
+        actor: username,
+        action: 'AUTH_LOGIN_SUCCESS',
+        ipAddress: req.ip,
+        requestId: req.id,
+        targetType: 'session',
+        targetId: session.id,
+        meta: { role: user.role, trustScore: session.trustScore }
+      });
+
+      res.json(ApiResponse.success({
+        token,
+        expiresIn: 900,
+        user: { username: user.username, role: user.role }
+      }));
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/refresh', async (req, res) => {
+    const refreshToken = req.cookies['cs-refresh-token'];
+    if (!refreshToken) {
+      return res.status(401).json(ApiResponse.error('Refresh token missing', 'ERR_UNAUTHORIZED', 401));
+    }
+    try {
+      const decoded = verifyToken(refreshToken);
+      if (!sessionService.isActive(decoded.sid)) {
+        res.clearCookie('cs-refresh-token');
+        return res.status(401).json(ApiResponse.error('Session has been revoked or has expired', 'ERR_UNAUTHORIZED', 401));
+      }
+      const token = signToken({ id: decoded.id, username: decoded.username, role: decoded.role, sid: decoded.sid });
+      
+      auditService.log({
+        actor: decoded.username,
+        action: 'AUTH_TOKEN_REFRESH',
+        ipAddress: req.ip,
+        requestId: req.id
+      });
+
+      res.json(ApiResponse.success({ token, expiresIn: 900 }));
+    } catch {
+      res.status(401).json(ApiResponse.error('Invalid refresh token', 'ERR_UNAUTHORIZED', 401));
+    }
+  });
+
+  router.post('/logout', (req, res) => {
+    // Ends the session named by the refresh cookie, or failing that the access
+    // token. Either may already be expired; logout still succeeds.
+    const candidates = [
+      req.cookies['cs-refresh-token'],
+      req.headers.authorization?.startsWith('Bearer ') ? req.headers.authorization.slice(7) : null,
+    ];
+    for (const token of candidates) {
+      if (!token) continue;
+      try {
+        const decoded = verifyToken(token);
+        if (decoded.sid) {
+          sessionService.end(decoded.sid);
+          auditService.log({
+            actor: decoded.username,
+            action: 'AUTH_LOGOUT',
+            targetType: 'session',
+            targetId: decoded.sid,
+            ipAddress: req.ip,
+            requestId: req.id,
+          });
+          break;
+        }
+      } catch {
+        // Expired or invalid token: nothing to end.
+      }
+    }
+    res.clearCookie('cs-refresh-token');
+    res.json(ApiResponse.success({ message: 'Logged out successfully' }));
+  });
+
+  return router;
+}

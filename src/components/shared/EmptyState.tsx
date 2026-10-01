@@ -1,0 +1,23 @@
+import { type LucideIcon } from 'lucide-react';
+import { cn } from '@/lib/utils';
+
+interface EmptyStateProps {
+  icon: LucideIcon;
+  title: string;
+  description?: string;
+  className?: string;
+}
+
+export function EmptyState({ icon: Icon, title, description, className }: EmptyStateProps) {
+  return (
+    <div className={cn('flex flex-col items-center justify-center gap-3 py-16 text-center', className)}>
+      <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-muted">
+        <Icon className="h-8 w-8 text-muted-foreground" />
+      </div>
+      <div>
+        <p className="font-semibold text-foreground">{title}</p>
+        {description && <p className="text-sm text-muted-foreground mt-1">{description}</p>}
+      </div>
+    </div>
+  );
+}

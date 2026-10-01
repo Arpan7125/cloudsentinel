@@ -1,0 +1,152 @@
+@import './styles/tokens.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  * {
+    @apply border-border;
+    box-sizing: border-box;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-canvas text-foreground antialiased font-sans;
+    font-feature-settings: 'cv11', 'ss01';
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    @apply font-semibold tracking-tight text-foreground;
+  }
+
+  /**
+   * A single visible focus treatment for every interactive element.
+   *
+   * Keyboard users get a 2px ring with a canvas-coloured offset so it reads on
+   * both cards and sunken surfaces. Mouse users are unaffected because this
+   * targets :focus-visible, not :focus.
+   */
+  :where(a, button, input, select, textarea, summary, [tabindex]:not([tabindex='-1'])):focus-visible {
+    @apply outline-none ring-2 ring-primary ring-offset-2 ring-offset-canvas rounded-sm;
+  }
+
+  /**
+   * Respect the OS "reduce motion" setting globally.
+   *
+   * Framer Motion is additionally told to skip transforms via useReducedMotion
+   * (see lib/motion.ts); this is the CSS backstop for anything animated outside
+   * of it. Durations are not set to 0 — a 1ms transition still fires
+   * transitionend handlers, which a hard 0 can break.
+   */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 1ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 1ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  /**
+   * The one card treatment. Every dashboard module uses this so surfaces match
+   * across Overview, Threats, Workloads, PQC, Attestation, Policies, Predictions
+   * and Compliance rather than each page inventing its own.
+   */
+  .surface-card {
+    @apply rounded-card border border-border bg-surface shadow-card;
+  }
+
+  /** Frosted variant for panels layered over content. */
+  .surface-glass {
+    @apply rounded-card border shadow-card;
+    background: hsl(var(--glass-bg));
+    border-color: hsl(var(--glass-border));
+    backdrop-filter: blur(var(--glass-blur));
+    -webkit-backdrop-filter: blur(var(--glass-blur));
+  }
+
+  /** Terminal-style console used by the PQC transcript. */
+  .surface-console {
+    @apply rounded-card border border-border-strong bg-foreground text-canvas font-mono;
+  }
+
+  /** Section heading shared by every page header. */
+  .page-title {
+    @apply text-2xl font-bold tracking-tight text-foreground sm:text-3xl;
+  }
+
+  .page-subtitle {
+    @apply text-sm text-foreground-muted;
+  }
+
+  /** Small uppercase label used above metric values. */
+  .metric-label {
+    @apply text-[10px] font-semibold uppercase tracking-wider text-foreground-muted;
+  }
+
+  .metric-value {
+    @apply font-mono text-2xl font-bold tabular-nums text-foreground;
+  }
+}
+
+/* Indeterminate progress sweep for the global request indicator. */
+@keyframes api-progress {
+  0% { transform: scaleX(0); opacity: 1; }
+  40% { transform: scaleX(0.6); }
+  80% { transform: scaleX(0.85); }
+  100% { transform: scaleX(1); opacity: 0; }
+}
+
+@layer utilities {
+  /* Subtle dot grid behind page content. */
+  .bg-dot-grid {
+    background-image: radial-gradient(hsl(var(--border-strong) / 0.35) 1px, transparent 1px);
+    background-size: 20px 20px;
+  }
+
+  /* Horizontal scroll container for wide tables on narrow viewports. */
+  .scroll-x {
+    @apply overflow-x-auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+/* Scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: hsl(var(--border-strong) / 0.6);
+  border-radius: var(--radius-full);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: hsl(var(--primary) / 0.5);
+}
+
+/* Recharts, themed from tokens rather than hardcoded hex. */
+.recharts-tooltip-wrapper .recharts-default-tooltip {
+  background-color: hsl(var(--surface)) !important;
+  border: 1px solid hsl(var(--border)) !important;
+  border-radius: var(--radius-md) !important;
+  color: hsl(var(--foreground)) !important;
+  box-shadow: var(--shadow-raised) !important;
+}
+.recharts-cartesian-axis-tick-value {
+  fill: hsl(var(--foreground-muted)) !important;
+  font-size: 11px;
+}
+.recharts-cartesian-grid line {
+  stroke: hsl(var(--border)) !important;
+}

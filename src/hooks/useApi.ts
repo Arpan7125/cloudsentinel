@@ -1,0 +1,399 @@
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { apiClient } from '@/lib/api-client';
+import { toast } from 'sonner';
+import type {
+  ThreatEvent,
+  TrustSession,
+  TEEWorkload,
+  PQCService,
+  PqcAlgorithmInfo,
+  PqcHandshakeResult,
+  AnomalyFinding,
+  OutcomeTally,
+  HeuristicAssessment,
+  IntegrationStatus,
+  PolicySimulationRequest,
+  PolicySimulationResponse,
+  SessionRevocationResponse,
+  AttestationVerifyResponse,
+  WorkloadCreateRequest,
+  PqcServiceCreateRequest,
+  PqcServiceUpdateRequest,
+  ComplianceControlCreateRequest,
+  PolicyCreateRequest,
+} from '@/types/api';
+import type { ComplianceControl, ComplianceFrameworkSummary, ZtaPolicy } from '@/types/security';
+
+/** One row of the audit trail. */
+export interface AuditEntry {
+  id: string;
+  timestamp: string;
+  actor: string;
+  action: string;
+  targetType: string | null;
+  targetId: string | null;
+  outcome: 'SUCCESS' | 'FAILURE';
+  ipAddress: string | null;
+  requestId: string | null;
+  meta: Record<string, unknown>;
+}
+
+// ============================================================
+// Queries
+// ============================================================
+
+export function useThreats() {
+  return useQuery({
+    queryKey: ['threats'],
+    queryFn: () => apiClient<ThreatEvent[]>('/threats'),
+    staleTime: 15 * 1000,
+    refetchInterval: 30 * 1000,
+    retry: 2,
+  });
+}
+
+export function useSessions() {
+  return useQuery({
+    queryKey: ['sessions'],
+    queryFn: () => apiClient<TrustSession[]>('/sessions'),
+    staleTime: 20 * 1000,
+    refetchInterval: 30 * 1000,
+    retry: 2,
+  });
+}
+
+export function useWorkloads() {
+  return useQuery({
+    queryKey: ['workloads'],
+    queryFn: () => apiClient<TEEWorkload[]>('/workloads'),
+    staleTime: 15 * 1000,
+    refetchInterval: 20 * 1000,
+    retry: 2,
+  });
+}
+
+/**
+ * Whether TEE remote attestation is connected. Every attestation surface reads
+ * this before rendering anything that could be mistaken for a verdict.
+ */
+export function useAttestationIntegration() {
+  return useQuery({
+    queryKey: ['attestation-integration'],
+    queryFn: () => apiClient<IntegrationStatus>('/workloads/attestation-status'),
+    staleTime: 5 * 60 * 1000,
+    retry: 1,
+  });
+}
+
+/** Algorithms this build can actually execute. */
+export function usePqcAlgorithms() {
+  return useQuery({
+    queryKey: ['pqc-algorithms'],
+    queryFn: () => apiClient<PqcAlgorithmInfo[]>('/pqc/algorithms'),
+    staleTime: 60 * 60 * 1000,
+    retry: 1,
+  });
+}
+
+/** Services the operator registered for migration tracking. Empty by default. */
+export function usePqcInventory() {
+  return useQuery({
+    queryKey: ['pqc-inventory'],
+    queryFn: () => apiClient<PQCService[]>('/pqc/inventory'),
+    staleTime: 60 * 1000,
+    retry: 1,
+  });
+}
+
+export function useZtaPoliciesList() {
+  return useQuery({
+    queryKey: ['zta-policies'],
+    queryFn: () => apiClient<ZtaPolicy[]>('/policies'),
+    staleTime: 30 * 1000,
+    retry: 2,
+  });
+}
+
+// Keys match useSecurityData so both hooks share one cache entry and a single
+// invalidation of ['compliance'] refreshes every compliance view.
+export function useComplianceSummaries() {
+  return useQuery({
+    queryKey: ['compliance', 'summaries'],
+    queryFn: () => apiClient<ComplianceFrameworkSummary[]>('/compliance/summaries'),
+    staleTime: 45 * 1000,
+    retry: 2,
+  });
+}
+
+export function useComplianceControls() {
+  return useQuery({
+    queryKey: ['compliance', 'controls'],
+    queryFn: () => apiClient<ComplianceControl[]>('/compliance'),
+    staleTime: 45 * 1000,
+    retry: 2,
+  });
+}
+
+export function usePredictions() {
+  return useQuery({
+    queryKey: ['predictions'],
+    queryFn: () => apiClient<AnomalyFinding[]>('/predictions'),
+    staleTime: 10 * 1000,
+    refetchInterval: 15 * 1000,
+    retry: 2,
+  });
+}
+
+/** Reviewed-outcome tallies. Not precision/recall — see PredictionRepository. */
+export function useOutcomeTally() {
+  return useQuery({
+    queryKey: ['prediction-outcomes'],
+    queryFn: () => apiClient<OutcomeTally>('/predictions/outcomes'),
+    staleTime: 30 * 1000,
+    retry: 2,
+  });
+}
+
+/** Live heuristic assessment, with the components that produced the score. */
+export function useHeuristicAssessment() {
+  return useQuery({
+    queryKey: ['prediction-assessment'],
+    queryFn: () => apiClient<HeuristicAssessment>('/predictions/assessment'),
+    refetchInterval: 30 * 1000,
+    retry: 2,
+  });
+}
+
+export function useAuditLogs(filters?: { actor?: string; action?: string; limit?: number }) {
+  const queryParams = new URLSearchParams();
+  if (filters?.actor) queryParams.append('actor', filters.actor);
+  if (filters?.action) queryParams.append('action', filters.action);
+  if (filters?.limit) queryParams.append('limit', String(filters.limit));
+
+  const queryStr = queryParams.toString();
+  const path = `/audit${queryStr ? `?${queryStr}` : ''}`;
+
+  return useQuery({
+    queryKey: ['audit-logs', filters],
+    // The audit endpoint returns { items, total } rather than a bare array.
+    // Typing it as an array made `logs.map` throw on the Audit Log page.
+    queryFn: () => apiClient<{ items: AuditEntry[]; total: number }>(path),
+    staleTime: 10 * 1000,
+    refetchInterval: 15 * 1000,
+    retry: 2,
+  });
+}
+
+/** The saved alert recipient, or null if none is configured. */
+export function useAlertRecipient() {
+  return useQuery({
+    queryKey: ['config', 'alert-recipient'],
+    queryFn: () => apiClient<{ email: string | null }>('/config'),
+    staleTime: 5 * 60 * 1000,
+    retry: 1,
+  });
+}
+
+// ============================================================
+// Mutations
+// ============================================================
+
+export function useSaveAlertRecipient() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (email: string) =>
+      apiClient<{ email: string }>('/config', { method: 'POST', body: JSON.stringify({ email }) }),
+    onSuccess: (data) => {
+      queryClient.setQueryData(['config', 'alert-recipient'], { email: data.email });
+      toast.success(`Alerts will be sent to ${data.email}.`);
+    },
+    onError: (error: Error) => {
+      toast.error(`Could not save the alert recipient: ${error.message}`);
+    },
+  });
+}
+
+export function useCreatePolicy() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: PolicyCreateRequest) =>
+      apiClient<ZtaPolicy>('/policies', { method: 'POST', body: JSON.stringify(payload) }),
+    onSuccess: (policy) => {
+      queryClient.invalidateQueries({ queryKey: ['zta-policies'] });
+      queryClient.invalidateQueries({ queryKey: ['overview'] });
+      toast.success(`Policy "${policy.name}" created.`);
+    },
+    onError: (error: Error) => {
+      toast.error(`Could not create policy: ${error.message}`);
+    },
+  });
+}
+
+export function useRegisterWorkload() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: WorkloadCreateRequest) =>
+      apiClient<TEEWorkload>('/workloads', { method: 'POST', body: JSON.stringify(payload) }),
+    onSuccess: (workload) => {
+      queryClient.invalidateQueries({ queryKey: ['workloads'] });
+      queryClient.invalidateQueries({ queryKey: ['overview'] });
+      toast.success(`Workload "${workload.name}" registered.`);
+    },
+    onError: (error: Error) => {
+      toast.error(`Could not register workload: ${error.message}`);
+    },
+  });
+}
+
+export function useRegisterPqcService() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: PqcServiceCreateRequest) =>
+      apiClient<PQCService>('/pqc/inventory', { method: 'POST', body: JSON.stringify(payload) }),
+    onSuccess: (service) => {
+      queryClient.invalidateQueries({ queryKey: ['pqc-inventory'] });
+      queryClient.invalidateQueries({ queryKey: ['overview'] });
+      toast.success(`"${service.name}" added to the migration inventory.`);
+    },
+    onError: (error: Error) => {
+      toast.error(`Could not add service: ${error.message}`);
+    },
+  });
+}
+
+export function useUpdatePqcService() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, ...payload }: PqcServiceUpdateRequest & { id: string }) =>
+      apiClient<PQCService>(`/pqc/inventory/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+    onSuccess: (service) => {
+      queryClient.invalidateQueries({ queryKey: ['pqc-inventory'] });
+      queryClient.invalidateQueries({ queryKey: ['overview'] });
+      toast.success(`"${service.name}" updated to ${service.migrationProgress}%.`);
+    },
+    onError: (error: Error) => {
+      toast.error(`Could not update service: ${error.message}`);
+    },
+  });
+}
+
+export function useCreateComplianceControl() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (payload: ComplianceControlCreateRequest) =>
+      apiClient<ComplianceControl>('/compliance', { method: 'POST', body: JSON.stringify(payload) }),
+    onSuccess: (control) => {
+      queryClient.invalidateQueries({ queryKey: ['compliance'] });
+      toast.success(`Assessment for ${control.controlId} recorded.`);
+    },
+    onError: (error: Error) => {
+      toast.error(`Could not record assessment: ${error.message}`);
+    },
+  });
+}
+
+/** Runs real ML-KEM-768 and ML-DSA-65 operations on the server. */
+export function useRunPqcHandshake() {
+  return useMutation({
+    mutationFn: async (message?: string) =>
+      apiClient<PqcHandshakeResult>('/pqc/handshake', {
+        method: 'POST',
+        body: JSON.stringify(message ? { message } : {}),
+      }),
+    onError: (error: Error) => {
+      toast.error(`Post-quantum operation failed: ${error.message}`);
+    },
+  });
+}
+
+export function useSimulatePolicy() {
+  return useMutation({
+    mutationFn: async (payload: PolicySimulationRequest) =>
+      apiClient<PolicySimulationResponse>('/policies/simulate', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }),
+    onSuccess: (data) => {
+      toast.success(
+        `Evaluated ${data.sessionsEvaluated} active session${data.sessionsEvaluated === 1 ? '' : 's'}: `
+        + `${data.sessionsDenied} would be denied at trust score ≥ ${data.minTrustScore}.`
+      );
+    },
+    onError: (error: Error) => {
+      toast.error(`Policy evaluation failed: ${error.message}`);
+    },
+  });
+}
+
+/** Persists an enable/disable so the toggle reflects real state. */
+export function useSetPolicyStatus() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, status }: { id: string; status: 'enabled' | 'disabled' }) =>
+      apiClient<unknown>(`/policies/${id}/status`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status }),
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['zta-policies'] });
+    },
+    onError: (error: Error) => {
+      toast.error(`Could not change policy status: ${error.message}`);
+    },
+  });
+}
+
+export function useRevokeSession() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (sessionId: string) =>
+      apiClient<SessionRevocationResponse>(`/sessions/${sessionId}/revoke`, { method: 'POST' }),
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ['sessions'] });
+      toast.success(`Session ${data.sessionId} revoked.`);
+    },
+    onError: (error: Error) => {
+      toast.error(`Session revocation failed: ${error.message}`);
+    },
+  });
+}
+
+/**
+ * Requests remote attestation for a workload.
+ *
+ * Reports the server's real answer. With no provider connected that is
+ * `status: 'unavailable'`, surfaced as a warning — never a success toast.
+ */
+export function useVerifyAttestation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (workloadId: string) =>
+      apiClient<AttestationVerifyResponse>(`/workloads/${workloadId}/refresh`, { method: 'POST' }),
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ['workloads'] });
+      if (data.verified) {
+        toast.success('Attestation quote verified against the manufacturer root of trust.');
+      } else {
+        toast.warning('Attestation unavailable', { description: data.reason });
+      }
+    },
+    onError: (error: Error) => {
+      toast.error(`Attestation request failed: ${error.message}`);
+    },
+  });
+}
+
+export function useResolveThreat() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (threatId: string) =>
+      apiClient<ThreatEvent>(`/threats/${threatId}/resolve`, { method: 'POST' }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['threats'] });
+      toast.success('Threat marked resolved.');
+    },
+    onError: (error: Error) => {
+      toast.error(`Failed to resolve threat: ${error.message}`);
+    },
+  });
+}

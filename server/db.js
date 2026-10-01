@@ -1,0 +1,330 @@
+import initSqlJs from 'sql.js';
+import bcrypt from 'bcryptjs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import fs from 'fs';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+// CLOUDSENTINEL_DB_PATH lets the test suite run against a throwaway file.
+// Without it, tests would write login attempts and ingested threats into the
+// real database.
+const DB_PATH = process.env.CLOUDSENTINEL_DB_PATH
+  ? path.resolve(process.env.CLOUDSENTINEL_DB_PATH)
+  : path.resolve(__dirname, '..', 'cloudsential.db');
+
+const SCHEMA_SQL = `
+CREATE TABLE IF NOT EXISTS users (
+  id          TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(8)))),
+  username    TEXT NOT NULL UNIQUE,
+  email       TEXT NOT NULL UNIQUE,
+  password_hash TEXT NOT NULL,
+  role        TEXT NOT NULL DEFAULT 'Viewer' CHECK(role IN ('Admin','Analyst','Viewer')),
+  created_at  TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+
+CREATE TABLE IF NOT EXISTS trust_sessions (
+  id             TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(8)))),
+  user_id        TEXT NOT NULL REFERENCES users(id),
+  username       TEXT NOT NULL,
+  email          TEXT NOT NULL,
+  ip_address     TEXT NOT NULL,
+  location       TEXT NOT NULL,
+  device_status  TEXT NOT NULL DEFAULT 'compliant' CHECK(device_status IN ('compliant','non-compliant')),
+  mfa_status     TEXT NOT NULL DEFAULT 'verified' CHECK(mfa_status IN ('verified','skipped','none')),
+  mfa_method     TEXT NOT NULL DEFAULT 'TOTP',
+  role           TEXT NOT NULL DEFAULT 'Viewer',
+  edr_active     INTEGER NOT NULL DEFAULT 1,
+  disk_encrypted INTEGER NOT NULL DEFAULT 1,
+  os_patch       TEXT NOT NULL DEFAULT 'current',
+  network_segment TEXT NOT NULL DEFAULT 'vpc',
+  ip_reputation  TEXT NOT NULL DEFAULT 'clean',
+  geo_velocity   REAL NOT NULL DEFAULT 0,
+  login_hour     INTEGER NOT NULL DEFAULT 10,
+  trust_score    REAL NOT NULL DEFAULT 75,
+  score_identity REAL NOT NULL DEFAULT 80,
+  score_device   REAL NOT NULL DEFAULT 80,
+  score_behavior REAL NOT NULL DEFAULT 80,
+  score_network  REAL NOT NULL DEFAULT 80,
+  status         TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','revoked')),
+  created_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  expires_at     TEXT NOT NULL,
+  updated_at     TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+
+CREATE TABLE IF NOT EXISTS tee_workloads (
+  id                  TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(8)))),
+  name                TEXT NOT NULL,
+  type                TEXT NOT NULL DEFAULT 'enclave' CHECK(type IN ('enclave','vm','container')),
+  provider            TEXT NOT NULL DEFAULT 'intel-sgx' CHECK(provider IN ('aws','gcp','azure','intel-sgx')),
+  status              TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('running','stopped','failed','attested','pending')),
+  attestation_status  TEXT NOT NULL DEFAULT 'pending' CHECK(attestation_status IN ('valid','fail','pending')),
+  golden_hash         TEXT NOT NULL,
+  current_hash        TEXT NOT NULL,
+  attestation_health  REAL NOT NULL DEFAULT 95,
+  cpu_usage           REAL NOT NULL DEFAULT 25,
+  memory_usage        REAL NOT NULL DEFAULT 40,
+  last_attested       TEXT,
+  next_check          TEXT,
+  created_at          TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+
+CREATE TABLE IF NOT EXISTS pqc_services (
+  id                  TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(8)))),
+  name                TEXT NOT NULL,
+  short_name          TEXT NOT NULL,
+  type                TEXT NOT NULL CHECK(type IN ('kem','signature','hash')),
+  nist_status         TEXT NOT NULL CHECK(nist_status IN ('standardized','selected','candidate','alternate')),
+  deployment_status   TEXT NOT NULL DEFAULT 'planned' CHECK(deployment_status IN ('deployed','testing','planned','deprecated')),
+  migration_progress  REAL NOT NULL DEFAULT 0,
+  affected_systems    INTEGER NOT NULL DEFAULT 0,
+  key_size            TEXT NOT NULL,
+  security_level      INTEGER NOT NULL DEFAULT 3 CHECK(security_level IN (1,2,3,4,5)),
+  data_sensitivity    REAL NOT NULL DEFAULT 5,
+  retention_years     REAL NOT NULL DEFAULT 5,
+  quantum_timeline    REAL NOT NULL DEFAULT 10,
+  description         TEXT NOT NULL DEFAULT '',
+  last_audited        TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+
+CREATE TABLE IF NOT EXISTS pqc_migration_tasks (
+  id                TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(8)))),
+  system_name       TEXT NOT NULL,
+  current_algorithm TEXT NOT NULL,
+  target_algorithm  TEXT NOT NULL,
+  progress          REAL NOT NULL DEFAULT 0,
+  due_date          TEXT NOT NULL,
+  priority          TEXT NOT NULL DEFAULT 'medium' CHECK(priority IN ('critical','high','medium','low')),
+  owner             TEXT NOT NULL,
+  service_id        TEXT REFERENCES pqc_services(id)
+);
+
+CREATE TABLE IF NOT EXISTS compliance_controls (
+  id              TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(8)))),
+  control_id      TEXT NOT NULL,
+  control_name    TEXT NOT NULL,
+  category        TEXT NOT NULL,
+  framework       TEXT NOT NULL CHECK(framework IN ('soc2','iso27001','pci-dss','hipaa')),
+  status          TEXT NOT NULL DEFAULT 'compliant' CHECK(status IN ('compliant','non-compliant','partial','not-applicable')),
+  score           REAL NOT NULL DEFAULT 80,
+  max_score       REAL NOT NULL DEFAULT 100,
+  last_assessed   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  evidence        TEXT NOT NULL DEFAULT '',
+  remediation_due TEXT
+);
+
+CREATE TABLE IF NOT EXISTS zta_policies (
+  id                  TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(8)))),
+  name                TEXT NOT NULL,
+  description         TEXT NOT NULL,
+  type                TEXT NOT NULL CHECK(type IN ('network','identity','device','data','workload')),
+  status              TEXT NOT NULL DEFAULT 'enabled' CHECK(status IN ('enabled','disabled','pending')),
+  enforcement_mode    TEXT NOT NULL DEFAULT 'enforce' CHECK(enforcement_mode IN ('enforce','monitor','disabled')),
+  affected_resources  INTEGER NOT NULL DEFAULT 0,
+  last_evaluated      TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  created_at          TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  rule_count          INTEGER NOT NULL DEFAULT 3,
+  violations          INTEGER NOT NULL DEFAULT 0,
+  rego_policy         TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS threats (
+  id                TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(8)))),
+  title             TEXT NOT NULL,
+  description       TEXT NOT NULL,
+  severity          TEXT NOT NULL CHECK(severity IN ('critical','high','medium','low','info')),
+  status            TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','investigating','resolved','dismissed')),
+  -- Nullable throughout: a source event that does not report an IP, a protocol,
+  -- or a risk score must store NULL and render as "not reported". Defaults here
+  -- would put invented values behind a security record.
+  source_ip         TEXT,
+  destination_ip    TEXT,
+  protocol          TEXT,
+  category          TEXT NOT NULL,
+  mitre_tactic      TEXT,
+  risk_score        REAL,
+  -- Geolocation is NULL unless the source event actually carried it. A 0/0
+  -- default would render as a real point off the coast of Africa, so absent
+  -- coordinates must stay absent.
+  lat               REAL,
+  lng               REAL,
+  region            TEXT,
+  country           TEXT,
+  trust_score       REAL,
+  -- Which ingestion path produced this row: 'aws-guardduty', 'gcp-pubsub', or 'manual'.
+  source            TEXT NOT NULL DEFAULT 'manual',
+  target_workload   TEXT,
+  affected_resources TEXT NOT NULL DEFAULT '[]',
+  detected_at       TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  updated_at        TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  resolved_at       TEXT
+);
+
+CREATE TABLE IF NOT EXISTS anomaly_predictions (
+  id                TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(8)))),
+  timestamp         TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  threat_type       TEXT NOT NULL,
+  predicted_severity TEXT NOT NULL CHECK(predicted_severity IN ('Low','Medium','High')),
+  confidence        REAL NOT NULL,
+  actual_outcome    TEXT NOT NULL DEFAULT 'Pending' CHECK(actual_outcome IN ('Matched','Mismatched','Pending')),
+  -- Identifies the rule set that produced the finding. There is no trained
+  -- model here, so this is a scorer version, not a model version.
+  scorer_version    TEXT NOT NULL DEFAULT 'heuristic-1',
+  action_taken      TEXT NOT NULL DEFAULT 'ALLOW',
+  network_score     REAL NOT NULL DEFAULT 0.5,
+  identity_score    REAL NOT NULL DEFAULT 0.5,
+  data_score        REAL NOT NULL DEFAULT 0.5
+);
+
+CREATE TABLE IF NOT EXISTS attestation_records (
+  id                TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(8)))),
+  resource_name     TEXT NOT NULL,
+  resource_type     TEXT NOT NULL,
+  provider          TEXT NOT NULL CHECK(provider IN ('aws','gcp','azure','on-prem')),
+  status            TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pass','fail','pending','skip')),
+  control_id        TEXT NOT NULL,
+  control_name      TEXT NOT NULL,
+  last_checked      TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  next_check        TEXT NOT NULL,
+  evidence          TEXT,
+  remediation_steps TEXT
+);
+
+CREATE TABLE IF NOT EXISTS audit_log (
+  id          TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+  timestamp   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+  actor       TEXT NOT NULL,
+  action      TEXT NOT NULL,
+  target_type TEXT,
+  target_id   TEXT,
+  outcome     TEXT NOT NULL DEFAULT 'SUCCESS' CHECK(outcome IN ('SUCCESS','FAILURE')),
+  ip_address  TEXT,
+  request_id  TEXT,
+  meta        TEXT NOT NULL DEFAULT '{}'
+);
+`;
+
+/**
+ * Creates the initial administrator account so the dashboard can be logged into.
+ *
+ * This is the only row this module ever writes. It is a real account with a real
+ * bcrypt hash, not sample telemetry: every domain table (threats, sessions,
+ * workloads, PQC services, policies, compliance controls, attestation records)
+ * starts empty and only fills up from genuine ingestion or a real engine run.
+ */
+async function bootstrapAdminUser(db) {
+  const username = process.env.ADMIN_USERNAME || 'admin';
+  const email = process.env.ADMIN_EMAIL || 'admin@cloudsentinel.local';
+  const password = process.env.ADMIN_PASSWORD;
+
+  if (!password) {
+    console.warn(
+      '[DB] ADMIN_PASSWORD is not set. No administrator account was created and login '
+      + 'will not be possible. Set ADMIN_PASSWORD in .env and delete cloudsential.db to retry.'
+    );
+    return;
+  }
+
+  const passwordHash = await bcrypt.hash(password, 12);
+  db.run(
+    'INSERT INTO users (username, email, password_hash, role) VALUES (?,?,?,?)',
+    [username, email, passwordHash, 'Admin']
+  );
+  console.log(`[DB] Administrator account created for "${username}".`);
+}
+
+
+function saveDb(db) {
+  try {
+    const data = db.export();
+    const buffer = Buffer.from(data);
+    fs.writeFileSync(DB_PATH, buffer);
+    console.log('[DB] Database saved successfully.');
+  } catch (err) {
+    console.error('[DB] Failed to save database to disk:', err);
+  }
+}
+
+// sql.js Database wrapper object to expose a consistent synchronous API similar to better-sqlite3
+class SqlJsDatabaseWrapper {
+  constructor(dbInstance) {
+    this.db = dbInstance;
+  }
+
+  run(sql, params = []) {
+    this.db.run(sql, params);
+    saveDb(this.db);
+    return {
+      lastInsertRowid: this.db.exec("SELECT last_insert_rowid()")[0]?.values[0][0] ?? 0,
+      changes: this.db.exec("SELECT changes()")[0]?.values[0][0] ?? 0
+    };
+  }
+
+  prepare(sql) {
+    const db = this.db;
+    return {
+      all: (...params) => {
+        const stmt = db.prepare(sql);
+        stmt.bind(params);
+        const rows = [];
+        while (stmt.step()) {
+          rows.push(stmt.getAsObject());
+        }
+        stmt.free();
+        return rows;
+      },
+      get: (...params) => {
+        const stmt = db.prepare(sql);
+        stmt.bind(params);
+        let row = null;
+        if (stmt.step()) {
+          row = stmt.getAsObject();
+        }
+        stmt.free();
+        return row;
+      },
+      run: (...params) => {
+        return this.run(sql, params);
+      }
+    };
+  }
+
+  exec(sql) {
+    this.db.run(sql);
+    saveDb(this.db);
+  }
+
+  export() {
+    return this.db.export();
+  }
+}
+
+let _db = null;
+
+export async function initDb() {
+  if (_db) return _db;
+
+  const SQL = await initSqlJs();
+  let dbInstance;
+
+  if (fs.existsSync(DB_PATH)) {
+    console.log(`[DB] Loading existing database from ${DB_PATH}`);
+    const fileBuffer = fs.readFileSync(DB_PATH);
+    dbInstance = new SQL.Database(fileBuffer);
+    _db = new SqlJsDatabaseWrapper(dbInstance);
+  } else {
+    console.log('[DB] Creating new database with empty tables...');
+    dbInstance = new SQL.Database();
+    dbInstance.run(SCHEMA_SQL);
+    _db = new SqlJsDatabaseWrapper(dbInstance);
+    await bootstrapAdminUser(_db);
+    saveDb(dbInstance);
+  }
+
+  console.log(`[DB] SQLite (sql.js Wasm) ready.`);
+  return _db;
+}
+
+export function getDb() {
+  if (!_db) throw new Error('Database not initialized. Call initDb() first.');
+  return _db;
+}

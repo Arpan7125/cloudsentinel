@@ -1,0 +1,156 @@
+# CloudSentinel Cloud Integration Guide
+
+How to connect CloudSentinel to real security events from AWS or GCP.
+
+## What the endpoint accepts
+
+`POST /api/v1/events/cloud` recognises exactly two envelope shapes:
+
+1. **AWS GuardDuty Finding** — `source: "aws.guardduty"`, `detail-type: "GuardDuty Finding"`,
+   delivered by an EventBridge API destination.
+2. **GCP Pub/Sub push message** — a `message.data` field containing base64-encoded JSON
+   that parses as a Security Command Center finding.
+
+Anything else is rejected with `400 ERR_UNSUPPORTED_EVENT_SHAPE`. The endpoint does not
+guess at missing fields: if a finding does not report a source IP, a risk score, or
+geolocation, those are stored as null and the dashboard shows "—" rather than a
+stand-in value.
+
+> Console sign-in failures (`aws.signin` / `AWS Console Sign-in via CloudTrail`) are
+> **not** currently parsed. An EventBridge rule matching them will deliver events that
+> the endpoint rejects. Adding a parser is straightforward — see
+> `fromGuardDuty` in [`server/routes/events.js`](server/routes/events.js) for the shape
+> to follow.
+
+## 0. Enable ingestion
+
+The endpoint is disabled until a shared secret is set, and returns `503` before then.
+In `.env`:
+
+```env
+CLOUD_EVENTS_SECRET=some-long-random-string
+```
+
+Every request must carry that value in an `X-CloudSentinel-Token` header, or it is
+rejected with `401`. Without this the endpoint would let anyone write threat records
+into the dashboard.
+
+Check the current state at any time:
+
+```bash
+curl http://localhost:3001/api/v1/events/status
+```
+
+## 1. Exposing your local server
+
+Cloud providers need a public URL. Use a tunnel such as **ngrok**:
+
+```bash
+ngrok http 3001
+```
+
+Your webhook destination is then:
+
+```
+https://<your-subdomain>.ngrok-free.app/api/v1/events/cloud
+```
+
+## 2. AWS — GuardDuty via EventBridge
+
+### Step A: Create an API destination
+
+1. Open the **Amazon EventBridge** console.
+2. Under **Integration** → **API destinations** → **Create API destination**.
+3. Set:
+   - **Name**: `CloudSentinel-Webhook`
+   - **Endpoint**: your ngrok URL, ending in `/api/v1/events/cloud`
+   - **HTTP method**: `POST`
+   - **Connection**: create a new connection with authorization type **API key**,
+     key name `X-CloudSentinel-Token`, and value matching `CLOUD_EVENTS_SECRET`.
+
+### Step B: Create a rule
+
+1. **Rules** → **Create rule**, on the `default` event bus, type *Rule with an event pattern*.
+2. Event pattern:
+
+   ```json
+   {
+     "source": ["aws.guardduty"],
+     "detail-type": ["GuardDuty Finding"]
+   }
+   ```
+
+3. Target: **EventBridge API destination** → `CloudSentinel-Webhook`.
+
+GuardDuty publishes severity on a 0.1–8.9 scale. CloudSentinel rescales it to 0–100
+for the risk score and maps the bands as AWS documents them: ≥7.0 high, ≥4.0 medium,
+below that low. GuardDuty has no critical tier, so findings never map to critical.
+
+## 3. GCP — Security Command Center via Pub/Sub
+
+### Step A: Topic and push subscription
+
+1. **Pub/Sub** → **Create topic** (e.g. `cloudsentinel-alerts`).
+2. Create a **Push** subscription with the endpoint set to your ngrok URL ending in
+   `/api/v1/events/cloud`.
+3. Pub/Sub cannot add a custom header directly. Either put the secret in a query
+   string your proxy converts to the header, or front the endpoint with a small
+   function that attaches it.
+
+### Step B: Route findings to the topic
+
+Configure a Security Command Center notification, or a Log Router sink, publishing to
+`cloudsentinel-alerts`. The decoded message body must contain at least:
+
+```json
+{
+  "category": "PERSISTENCE: IAM Anomalous Grant",
+  "severity": "HIGH",
+  "description": "Service account granted owner role outside change window.",
+  "resourceName": "//cloudresourcemanager.googleapis.com/projects/prod"
+}
+```
+
+`severity` must be one of `CRITICAL`, `HIGH`, `MEDIUM`, `LOW`. Because SCC reports a
+severity band rather than a numeric score, the stored risk score is null — the
+dashboard shows "—" rather than deriving a number the finding did not contain.
+
+## 4. Email alerts
+
+With no SMTP host configured, the server sets up an **Ethereal** test inbox on startup
+and logs a preview link. Those mails are not delivered to real recipients, and the
+dashboard says so.
+
+To send real mail, in `.env`:
+
+```env
+ADMIN_EMAIL=your-recipient@example.com
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USER=your-username@gmail.com
+SMTP_PASS=your-app-password
+```
+
+## 5. Verifying the setup
+
+```bash
+curl -X POST http://localhost:3001/api/v1/events/cloud \
+  -H "Content-Type: application/json" \
+  -H "X-CloudSentinel-Token: $CLOUD_EVENTS_SECRET" \
+  -d '{"source":"aws.guardduty","detail-type":"GuardDuty Finding","detail":{"type":"UnauthorizedAccess:EC2/SSHBruteForce","title":"SSH brute force","severity":7.5,"service":{"action":{"networkConnectionAction":{"protocol":"TCP","remoteIpDetails":{"ipAddressV4":"198.51.100.7","country":{"countryName":"Romania"}}}}}}}'
+```
+
+Expect `{"success":true,...,"source":"aws-guardduty"}`. The incident appears on the
+Threats page immediately over the WebSocket, and a high-severity finding also triggers
+an alert email.
+
+To confirm rejection behaviour, post something that is neither shape:
+
+```bash
+curl -X POST http://localhost:3001/api/v1/events/cloud \
+  -H "Content-Type: application/json" \
+  -H "X-CloudSentinel-Token: $CLOUD_EVENTS_SECRET" \
+  -d '{"title":"anything","severity":"critical"}'
+```
+
+Expect `400 ERR_UNSUPPORTED_EVENT_SHAPE` — not a threat record.
