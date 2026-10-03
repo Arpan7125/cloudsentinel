@@ -30,6 +30,16 @@ export const loginSchema = z.object({
   code: z.string().regex(/^\d{6}$/, 'Code must be 6 digits').optional(),
 });
 
+export const passwordChangeSchema = z.object({
+  currentPassword: z.string().min(1, 'Current password is required'),
+  newPassword: z.string()
+    .min(12, 'Use at least 12 characters')
+    .max(128, 'Use at most 128 characters'),
+}).refine((b) => b.newPassword !== b.currentPassword, {
+  message: 'The new password must be different from the current one',
+  path: ['newPassword'],
+});
+
 export const mfaCodeSchema = z.object({
   code: z.string().regex(/^\d{6}$/, 'Code must be 6 digits'),
 });

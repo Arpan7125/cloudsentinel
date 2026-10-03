@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { KeyRound, ShieldCheck, ShieldOff, Copy } from 'lucide-react';
+import { KeyRound, ShieldCheck, ShieldOff, Copy, LockKeyhole } from 'lucide-react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -10,7 +10,7 @@ import { Field } from '@/components/shared/FormControls';
 import { fieldClass } from '@/lib/formStyles';
 import { cn } from '@/lib/utils';
 import { pageVariants } from '@/lib/motion';
-import { useMfaStatus, useBeginMfaSetup, useConfirmMfa } from '@/hooks/useApi';
+import { useMfaStatus, useBeginMfaSetup, useConfirmMfa, useChangePassword } from '@/hooks/useApi';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
 
 /**
@@ -56,6 +56,8 @@ export default function Account() {
   return (
     <motion.div variants={pageVariants(reduced)} initial="initial" animate="animate" className="space-y-6">
       <PageHeader title="Account security" subtitle={user ? `Signed in as ${user.username} (${user.role})` : undefined} />
+
+      <PasswordCard username={user?.username} />
 
       <SectionCard
         title="Two-factor authentication"
@@ -150,5 +152,64 @@ export default function Account() {
         )}
       </SectionCard>
     </motion.div>
+  );
+}
+
+function PasswordCard({ username }: { username?: string }) {
+  const change = useChangePassword();
+  const [current, setCurrent] = useState('');
+  const [next, setNext] = useState('');
+  const [confirm, setConfirm] = useState('');
+
+  const problem =
+    next.length > 0 && next.length < 12 ? 'Use at least 12 characters.'
+    : username && next.toLowerCase().includes(username.toLowerCase()) ? 'Do not include your username.'
+    : next && next === current ? 'Choose a password different from the current one.'
+    : confirm && confirm !== next ? 'The two new passwords do not match.'
+    : null;
+
+  return (
+    <SectionCard
+      title="Password"
+      description="Changing it signs out every other session of this account"
+      bodyClassName="space-y-4"
+    >
+      <form
+        className="grid gap-3 sm:grid-cols-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          change.mutate(
+            { currentPassword: current, newPassword: next },
+            { onSuccess: () => { setCurrent(''); setNext(''); setConfirm(''); } }
+          );
+        }}
+      >
+        {/* Hidden username field lets password managers file the new password correctly. */}
+        <input type="text" name="username" autoComplete="username" value={username ?? ''} readOnly hidden />
+        <Field id="pw-current" label="Current password">
+          <input id="pw-current" type="password" autoComplete="current-password" required
+            className={fieldClass} value={current} onChange={(e) => setCurrent(e.target.value)} />
+        </Field>
+        <Field id="pw-new" label="New password" hint="At least 12 characters">
+          <input id="pw-new" type="password" autoComplete="new-password" required minLength={12} maxLength={128}
+            className={fieldClass} value={next} onChange={(e) => setNext(e.target.value)} />
+        </Field>
+        <Field id="pw-confirm" label="Confirm new password">
+          <input id="pw-confirm" type="password" autoComplete="new-password" required
+            className={fieldClass} value={confirm} onChange={(e) => setConfirm(e.target.value)} />
+        </Field>
+        <div className="flex flex-wrap items-center gap-3 sm:col-span-3">
+          <Button
+            type="submit"
+            disabled={change.isPending || !current || !next || next !== confirm || problem !== null}
+            className="gap-1.5"
+          >
+            <LockKeyhole className="h-3.5 w-3.5" aria-hidden="true" />
+            {change.isPending ? 'Changing…' : 'Change password'}
+          </Button>
+          {problem && <p className="text-xs text-danger" role="alert">{problem}</p>}
+        </div>
+      </form>
+    </SectionCard>
   );
 }

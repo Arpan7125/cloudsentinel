@@ -1,4 +1,5 @@
 import fs from 'fs';
+import { randomBytes } from 'crypto';
 import os from 'os';
 import path from 'path';
 
@@ -13,4 +14,6 @@ const dbPath = path.join(
 if (fs.existsSync(dbPath)) fs.rmSync(dbPath);
 
 process.env.CLOUDSENTINEL_DB_PATH = dbPath;
-process.env.ADMIN_PASSWORD = Buffer.from(globalThis.crypto.getRandomValues(new Uint8Array(18))).toString('base64url');
+// A fresh random password for the throwaway admin account. Always overridden,
+// so a real ADMIN_PASSWORD from .env never appears in test traffic.
+process.env.ADMIN_PASSWORD = randomBytes(18).toString('base64url');

@@ -30,3 +30,6 @@ dist-ssr
 *.db
 *.db.*
 *.tsbuildinfo
+
+# Local tool state
+.serena/

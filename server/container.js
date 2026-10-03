@@ -21,6 +21,7 @@ import { PolicyService } from './services/PolicyService.js';
 import { AttestationService } from './services/AttestationService.js';
 import { OverviewService } from './services/OverviewService.js';
 import { MfaService } from './services/MfaService.js';
+import { AccountService } from './services/AccountService.js';
 
 import { EmailService } from './engines/emailService.js';
 import { ZtaEngine } from './engines/ztaEngine.js';
@@ -73,6 +74,7 @@ export async function createContainer(config = {}) {
     attestation: new AttestationService(repos.attestation, eventBus, auditService, engines.attestation),
     overview: new OverviewService(repos, engines.attestation),
     mfa: new MfaService(db, auditService),
+    account: new AccountService(db, repos.sessions, auditService),
     audit: auditService,
   };
 

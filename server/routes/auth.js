@@ -1,12 +1,12 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import { ApiResponse } from '../middleware/responseEnvelope.js';
-import { validate, loginSchema, mfaCodeSchema } from '../middleware/validate.js';
+import { validate, loginSchema, mfaCodeSchema, passwordChangeSchema } from '../middleware/validate.js';
 import { loginLimiter } from '../middleware/rateLimit.js';
 import { signToken, signRefreshToken, verifyToken, requireAuth } from '../middleware/auth.js';
 import { getDb } from '../db.js';
 
-export function createAuthRoutes(auditService, sessionService, mfaService) {
+export function createAuthRoutes(auditService, sessionService, mfaService, accountService) {
   const router = Router();
 
   router.post('/login', loginLimiter, validate(loginSchema), async (req, res, next) => {
@@ -108,6 +108,24 @@ export function createAuthRoutes(auditService, sessionService, mfaService) {
       res.json(ApiResponse.success({ token, expiresIn: 900 }));
     } catch {
       res.status(401).json(ApiResponse.error('Invalid refresh token', 'ERR_UNAUTHORIZED', 401));
+    }
+  });
+
+  // ---- Password change (signed-in user, for their own account) ----
+
+  router.post('/password', requireAuth, loginLimiter, validate(passwordChangeSchema), async (req, res, next) => {
+    try {
+      const { currentPassword, newPassword } = req.body;
+      if (newPassword.toLowerCase().includes(req.user.username.toLowerCase())) {
+        return res.status(400).json(ApiResponse.error('The new password must not contain your username.', 'ERR_VALIDATION', 400));
+      }
+      const result = await accountService.changePassword(req.user.id, req.user.sid, currentPassword, newPassword, req.audit);
+      if (!result.ok) {
+        return res.status(400).json(ApiResponse.error('Current password is incorrect.', 'ERR_INVALID_PASSWORD', 400));
+      }
+      res.json(ApiResponse.success({ changed: true, otherSessionsEnded: result.otherSessionsEnded }));
+    } catch (err) {
+      next(err);
     }
   });
 

@@ -218,6 +218,26 @@ export function useAlertRecipient() {
 // Mutations
 // ============================================================
 
+export function useChangePassword() {
+  return useMutation({
+    mutationFn: async (payload: { currentPassword: string; newPassword: string }) =>
+      apiClient<{ changed: boolean; otherSessionsEnded: number }>('/auth/password', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }),
+    onSuccess: (data) => {
+      toast.success(
+        data.otherSessionsEnded > 0
+          ? `Password changed. ${data.otherSessionsEnded} other session${data.otherSessionsEnded === 1 ? ' was' : 's were'} signed out.`
+          : 'Password changed.'
+      );
+    },
+    onError: (error: Error) => {
+      toast.error(error.message);
+    },
+  });
+}
+
 export function useBeginMfaSetup() {
   return useMutation({
     mutationFn: async () => apiClient<MfaSetupResponse>('/auth/mfa/setup', { method: 'POST' }),
