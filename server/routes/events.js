@@ -137,6 +137,12 @@ const pubSubFinding = z.object({
     sourceIp: z.string().optional(),
     protocol: z.string().optional(),
   }).partial().optional(),
+  // Fields of the SCC Finding resource used when present.
+  access: z.object({
+    callerIp: z.string().optional(),
+    callerIpGeo: z.object({ regionCode: z.string().optional() }).partial().optional(),
+  }).partial().optional(),
+  mitreAttack: z.object({ primaryTactic: z.string().optional() }).partial().optional(),
 });
 
 function fromPubSub(envelope) {
@@ -147,7 +153,10 @@ function fromPubSub(envelope) {
     throw new Error('Pub/Sub message.data is not base64-encoded JSON.');
   }
 
-  const parsed = pubSubFinding.safeParse(decoded);
+  // A Security Command Center notification wraps the finding:
+  // { "notificationConfigName": "...", "finding": { ... }, "resource": { ... } }.
+  // A bare finding object (e.g. from a Log Router sink) is accepted as well.
+  const parsed = pubSubFinding.safeParse(decoded?.finding ?? decoded);
   if (!parsed.success) {
     throw new Error(
       'Decoded Pub/Sub payload does not match a Security Command Center finding: '
@@ -161,18 +170,22 @@ function fromPubSub(envelope) {
     description: f.description ?? `Security Command Center finding: ${f.category}.`,
     severity: f.severity.toLowerCase(),
     status: 'active',
-    sourceIp: f.sourceProperties?.sourceIp ?? null,
-    destinationIp: f.resourceName ?? null,
+    sourceIp: f.sourceProperties?.sourceIp ?? f.access?.callerIp ?? null,
+    // The affected resource is a resource name, not an address; it is stored
+    // in affectedResources below.
+    destinationIp: null,
     protocol: f.sourceProperties?.protocol ?? null,
     category: f.category,
-    mitreTactic: null,
+    mitreTactic: f.mitreAttack?.primaryTactic ?? null,
     // SCC reports a severity band, not a numeric score. Leaving this null is
     // correct; deriving a number from a band would be inventing precision.
     riskScore: null,
     lat: null,
     lng: null,
     region: null,
-    country: null,
+    // SCC reports the caller's country (ISO code) but not coordinates, so these
+    // findings are listed but not plotted on the map.
+    country: f.access?.callerIpGeo?.regionCode ?? null,
     source: 'gcp-pubsub',
     affectedResources: f.resourceName ? [f.resourceName] : [],
   };
@@ -217,10 +230,13 @@ export function createEventsRoutes(threatService) {
         ));
       }
 
-      if (!tokenMatches(req.get('X-CloudSentinel-Token'), process.env.CLOUD_EVENTS_SECRET)) {
+      // Header for EventBridge; ?token= for GCP Pub/Sub push, which cannot set
+      // custom headers. The query value is redacted from request logs.
+      const provided = req.get('X-CloudSentinel-Token') ?? (typeof req.query.token === 'string' ? req.query.token : undefined);
+      if (!tokenMatches(provided, process.env.CLOUD_EVENTS_SECRET)) {
         logger.warn(`[Events] Rejected webhook with missing or invalid token from ${req.ip}`);
         return res.status(401).json(ApiResponse.error(
-          'Missing or invalid X-CloudSentinel-Token.',
+          'Missing or invalid token. Send it in the X-CloudSentinel-Token header, or as ?token= for GCP Pub/Sub push.',
           'ERR_UNAUTHORIZED',
           401
         ));

@@ -145,6 +145,33 @@ describe('Cloud event ingestion', () => {
       expect(res.body.data.source).toBe('gcp-pubsub');
     });
 
+    it('accepts the secret as ?token=, since Pub/Sub push cannot set headers', async () => {
+      const data = Buffer.from(JSON.stringify(sccFinding)).toString('base64');
+      const ok = await request(app).post(`/api/v1/events/cloud?token=${SECRET}`).send({ message: { data, messageId: 'q1' } });
+      expect(ok.status).toBe(200);
+      const bad = await request(app).post('/api/v1/events/cloud?token=wrong').send({ message: { data, messageId: 'q2' } });
+      expect(bad.status).toBe(401);
+    });
+
+    it('accepts a real SCC notification, which wraps the finding', async () => {
+      const notification = {
+        notificationConfigName: 'organizations/123/notificationConfigs/cloudsentinel',
+        finding: {
+          ...sccFinding,
+          access: { callerIp: '198.51.100.23', callerIpGeo: { regionCode: 'IN' } },
+          mitreAttack: { primaryTactic: 'PERSISTENCE' },
+        },
+      };
+      const data = Buffer.from(JSON.stringify(notification)).toString('base64');
+      const res = await post({ message: { data, messageId: 'scc1' } });
+      expect(res.status).toBe(200);
+      const stored = await fetchThreat(res.body.data.threatId);
+      expect(stored.sourceIp).toBe('198.51.100.23');
+      expect(stored.country).toBe('IN');
+      expect(stored.mitreTactic).toBe('PERSISTENCE');
+      expect(stored.lat).toBeNull();
+    });
+
     it('stores null for fields the finding does not carry', async () => {
       const data = Buffer.from(JSON.stringify(sccFinding)).toString('base64');
       const res = await post({ message: { data, messageId: '2' } });

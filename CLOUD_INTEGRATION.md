@@ -88,32 +88,56 @@ below that low. GuardDuty has no critical tier, so findings never map to critica
 
 ## 3. GCP — Security Command Center via Pub/Sub
 
-### Step A: Topic and push subscription
+Security Command Center (SCC) publishes each finding to a Pub/Sub topic, and a push
+subscription forwards it to CloudSentinel. Pub/Sub push cannot add custom headers, so
+the shared secret goes in the endpoint URL as `?token=`. The server redacts it from
+its request logs.
 
-1. **Pub/Sub** → **Create topic** (e.g. `cloudsentinel-alerts`).
-2. Create a **Push** subscription with the endpoint set to your ngrok URL ending in
-   `/api/v1/events/cloud`.
-3. Pub/Sub cannot add a custom header directly. Either put the secret in a query
-   string your proxy converts to the header, or front the endpoint with a small
-   function that attaches it.
+Prerequisites: the `gcloud` CLI signed in (`gcloud auth login`), Security Command
+Center activated for your project or organisation, and the public tunnel URL from
+step 1.
 
-### Step B: Route findings to the topic
+```bash
+gcloud config set project YOUR_PROJECT_ID
 
-Configure a Security Command Center notification, or a Log Router sink, publishing to
-`cloudsentinel-alerts`. The decoded message body must contain at least:
+# 1. Topic that receives findings
+gcloud pubsub topics create cloudsentinel-alerts
 
-```json
-{
-  "category": "PERSISTENCE: IAM Anomalous Grant",
-  "severity": "HIGH",
-  "description": "Service account granted owner role outside change window.",
-  "resourceName": "//cloudresourcemanager.googleapis.com/projects/prod"
-}
+# 2. Push subscription that forwards them to CloudSentinel
+gcloud pubsub subscriptions create cloudsentinel-push   --topic=cloudsentinel-alerts   --push-endpoint="https://YOUR-TUNNEL.ngrok-free.app/api/v1/events/cloud?token=YOUR_CLOUD_EVENTS_SECRET"
+
+# 3. SCC notification config publishing active findings to the topic
+#    (use --organization=ORG_ID instead of --project for org-level SCC)
+gcloud scc notifications create cloudsentinel-notify   --project=YOUR_PROJECT_ID   --location=global   --pubsub-topic=projects/YOUR_PROJECT_ID/topics/cloudsentinel-alerts   --filter='state="ACTIVE"'
 ```
 
-`severity` must be one of `CRITICAL`, `HIGH`, `MEDIUM`, `LOW`. Because SCC reports a
-severity band rather than a numeric score, the stored risk score is null — the
-dashboard shows "—" rather than deriving a number the finding did not contain.
+The SCC service agent needs permission to publish to the topic; `gcloud` prompts for
+or applies this when creating the notification config. If findings do not arrive,
+grant `roles/pubsub.publisher` on the topic to the SCC service account shown in the
+notification config.
+
+### What is read from a finding
+
+CloudSentinel accepts the SCC notification as published
+(`{"notificationConfigName": ..., "finding": {...}}`) or a bare finding object from a
+Log Router sink. From the finding it reads `category`, `severity`
+(`CRITICAL`/`HIGH`/`MEDIUM`/`LOW`), `description`, `resourceName`, the caller IP
+(`access.callerIp` or `sourceProperties.sourceIp`), the caller's country
+(`access.callerIpGeo.regionCode`) and the MITRE tactic
+(`mitreAttack.primaryTactic`).
+
+SCC reports a severity band rather than a numeric score, so the stored risk score is
+null and the dashboard shows "—". SCC gives a country but no coordinates, so GCP
+findings appear in the incident list but not on the threat map, which only plots
+reported coordinates.
+
+### Test without waiting for a real finding
+
+```bash
+gcloud pubsub topics publish cloudsentinel-alerts   --message='{"finding":{"category":"TEST: Pub/Sub wiring check","severity":"LOW","description":"Manual test message, not a real finding."}}'
+```
+
+It appears on the Threats page within seconds. Resolve it there once you have seen it.
 
 ## 4. Email alerts
 

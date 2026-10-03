@@ -41,8 +41,12 @@ export const logger = winston.createLogger({
 });
 
 // Morgan HTTP logger — attaches requestId if present
+// Logged URLs never include a shared secret passed as ?token= (GCP Pub/Sub
+// push cannot send custom headers, so its endpoint URL carries the secret).
+morgan.token('safe-url', (req) => req.originalUrl.replace(/([?&]token=)[^&]*/gi, '$1[redacted]'));
+
 export const httpLogger = morgan(
-  ':method :url :status :res[content-length]b - :response-time ms :req[x-request-id]',
+  ':method :safe-url :status :res[content-length]b - :response-time ms :req[x-request-id]',
   {
     stream: { write: (msg) => logger.http(msg.trim()) },
     skip: (req) => req.url === '/api/v1/health', // don't log health pings
