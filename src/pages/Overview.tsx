@@ -1,4 +1,6 @@
-import { ShieldAlert, Lock, BadgeCheck, KeyRound, Activity, Clock, Users } from 'lucide-react';
+import {
+  ShieldAlert, Lock, BadgeCheck, KeyRound, Activity, Clock, Users, ClipboardCheck, UserRound, type LucideIcon,
+} from 'lucide-react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { StatCard } from '@/components/shared/StatCard';
 import { ThreatChart } from '@/components/shared/ThreatChart';
@@ -13,13 +15,13 @@ import { PageHeader, SectionCard } from '@/components/shared/PageHeader';
 import { pageVariants, listVariants } from '@/lib/motion';
 import type { ActivityEvent } from '@/types/security';
 
-const eventTypeIcon: Record<ActivityEvent['type'], string> = {
-  threat: '🚨',
-  policy: '🔒',
-  attestation: '🛡️',
-  compliance: '📋',
-  pqc: '🔑',
-  user: '👤',
+const eventTypeIcon: Record<ActivityEvent['type'], LucideIcon> = {
+  threat: ShieldAlert,
+  policy: Lock,
+  attestation: BadgeCheck,
+  compliance: ClipboardCheck,
+  pqc: KeyRound,
+  user: UserRound,
 };
 
 /**
@@ -138,17 +140,25 @@ export default function Overview() {
               <ul className="divide-y divide-border">
                 {events.map((event) => (
                   <li key={event.id} className="flex gap-3 py-3.5">
-                    <span
-                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border bg-surface-sunken text-sm"
-                      aria-hidden="true"
-                    >
-                      {eventTypeIcon[event.type] ?? '•'}
-                    </span>
+                    {(() => {
+                      const Icon = eventTypeIcon[event.type] ?? Activity;
+                      return (
+                        <span
+                          className={
+                            'flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-border '
+                            + (event.type === 'threat' ? 'bg-danger-soft text-danger' : 'bg-surface-sunken text-foreground-muted')
+                          }
+                          aria-hidden="true"
+                        >
+                          <Icon className="h-4 w-4" />
+                        </span>
+                      );
+                    })()}
                     <div className="min-w-0 flex-1">
-                      <p className="text-xs font-medium leading-snug text-foreground">{event.message}</p>
+                      <p className="text-sm font-medium leading-snug text-foreground">{event.message}</p>
                       <div className="mt-1.5 flex flex-wrap items-center gap-2">
                         {event.severity && <SeverityBadge severity={event.severity} showDot={false} />}
-                        <time className="font-mono text-[10px] text-foreground-subtle" dateTime={event.timestamp}>
+                        <time className="font-mono text-xs text-foreground-subtle" dateTime={event.timestamp}>
                           {formatRelativeTime(event.timestamp)}
                         </time>
                       </div>

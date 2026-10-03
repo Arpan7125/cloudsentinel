@@ -50,7 +50,7 @@ export function StatCard({
   if (loading) {
     return (
       <div
-        className={cn('surface-card h-28 animate-pulse p-5', className)}
+        className={cn('surface-card h-36 animate-pulse p-5', className)}
         role="status"
         aria-label={`Loading ${title}`}
       />
@@ -76,14 +76,14 @@ export function StatCard({
       <span className={cn('absolute inset-y-0 left-0 w-1', tone.bar)} aria-hidden="true" />
 
       <div className="flex items-start justify-between gap-3">
-        <p className="text-sm font-medium text-foreground-muted">{title}</p>
+        <p className="text-sm font-semibold text-foreground">{title}</p>
         <span className={cn('flex h-9 w-9 shrink-0 items-center justify-center rounded-lg', tone.chip)}>
           <Icon className="h-4 w-4" aria-hidden="true" />
         </span>
       </div>
 
       <div className="space-y-1">
-        <p className="metric-value text-3xl">
+        <p className="metric-value text-4xl sm:text-5xl">
           <MetricValue value={value} suffix={suffix} />
         </p>
 
@@ -102,7 +102,7 @@ export function StatCard({
             <span className="font-normal text-foreground-subtle">{changeLabel}</span>
           </p>
         ) : (
-          hint && <p className="text-xs text-foreground-subtle">{hint}</p>
+          hint && <p className="text-xs text-foreground-muted">{hint}</p>
         )}
       </div>
     </motion.div>

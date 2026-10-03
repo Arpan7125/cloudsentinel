@@ -8,7 +8,7 @@ import { useWorkloads, useVerifyAttestation, useAttestationIntegration, useRegis
 import { CreatePanel, Field } from '@/components/shared/FormControls';
 import { fieldClass } from '@/lib/formStyles';
 import type { WorkloadCreateRequest } from '@/types/api';
-import { formatRelativeTime } from '@/lib/utils';
+import { formatRelativeTime, providerLabel } from '@/lib/utils';
 import { cn } from '@/lib/utils';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { NotConfigured, MetricValue } from '@/components/shared/NotConfigured';
@@ -161,8 +161,8 @@ export default function Workloads() {
                     </TableCell>
 
                     <TableCell>
-                      <Badge variant="secondary" className="text-[10px] font-semibold uppercase">
-                        {workload.provider}
+                      <Badge variant="secondary" className="text-xs font-semibold">
+                        {providerLabel(workload.provider)}
                       </Badge>
                     </TableCell>
 
@@ -172,7 +172,7 @@ export default function Workloads() {
                       {attestationAvailable && workload.attestationHealth !== null ? (
                         <Badge
                           variant={workload.attestationHealth < 50 ? 'destructive' : 'success'}
-                          className="gap-1 text-[10px] font-semibold"
+                          className="gap-1 text-xs font-semibold"
                         >
                           {workload.attestationHealth < 50 ? (
                             <ShieldAlert className="h-3 w-3" aria-hidden="true" />

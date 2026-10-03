@@ -64,7 +64,7 @@ export default function Account() {
         description="Time-based one-time codes (RFC 6238), compatible with Google Authenticator, Microsoft Authenticator, Authy and 1Password"
         actions={
           mfa && (
-            <Badge variant={mfa.enabled ? 'success' : 'secondary'} className="text-[10px] font-semibold">
+            <Badge variant={mfa.enabled ? 'success' : 'secondary'} className="text-xs font-semibold">
               {mfa.enabled ? 'On' : 'Off'}
             </Badge>
           )
@@ -145,7 +145,7 @@ export default function Account() {
                 Cancel
               </Button>
             </div>
-            <p className="text-[11px] text-foreground-subtle">
+            <p className="text-xs text-foreground-subtle">
               This key is shown once. It is stored encrypted on the server and never displayed again.
             </p>
           </form>

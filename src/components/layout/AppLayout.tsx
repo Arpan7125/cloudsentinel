@@ -39,7 +39,7 @@ export function AppLayout() {
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <Header />
 
-        <main id="main-content" tabIndex={-1} className="flex-1 overflow-y-auto overflow-x-hidden bg-dot-grid">
+        <main id="main-content" tabIndex={-1} className="flex-1 overflow-y-auto overflow-x-hidden">
           <div className="mx-auto max-w-7xl px-4 py-5 sm:px-6 sm:py-6">
             {/* `mode="wait"` keyed on pathname gives each route a clean
                 enter/exit instead of cross-fading two pages at once. */}

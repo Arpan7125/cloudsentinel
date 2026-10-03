@@ -20,7 +20,7 @@ export function Field({
     <div className={cn('min-w-0 space-y-1.5', className)}>
       <label htmlFor={id} className="metric-label block">{label}</label>
       {children}
-      {hint && <p className="text-[10px] leading-snug text-foreground-subtle">{hint}</p>}
+      {hint && <p className="text-xs leading-snug text-foreground-subtle">{hint}</p>}
     </div>
   );
 }

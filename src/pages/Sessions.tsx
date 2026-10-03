@@ -178,7 +178,7 @@ export default function Sessions() {
                     <TableCell>
                       <Badge
                         variant={session.status === 'active' ? 'success' : 'secondary'}
-                        className="text-[10px] font-semibold capitalize"
+                        className="text-xs font-semibold capitalize"
                       >
                         {session.status}
                       </Badge>
@@ -187,7 +187,7 @@ export default function Sessions() {
                     <TableCell className="hidden md:table-cell">
                       <Badge
                         variant={session.deviceStatus === 'compliant' ? 'success' : 'destructive'}
-                        className="text-[10px] font-semibold"
+                        className="text-xs font-semibold"
                       >
                         {session.deviceStatus}
                       </Badge>

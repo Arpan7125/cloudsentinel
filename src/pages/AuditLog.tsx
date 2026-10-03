@@ -151,7 +151,7 @@ export default function AuditLog() {
                     <TableCell>
                       <Badge
                         variant={entry.outcome === 'SUCCESS' ? 'success' : 'destructive'}
-                        className="text-[10px] font-semibold"
+                        className="text-xs font-semibold"
                       >
                         {entry.outcome}
                       </Badge>
@@ -159,7 +159,7 @@ export default function AuditLog() {
                     <TableCell className="hidden text-xs text-foreground-muted md:table-cell">
                       <MetricValue value={entry.targetType} />
                     </TableCell>
-                    <TableCell className="hidden max-w-[12rem] truncate font-mono text-[10px] text-foreground-subtle lg:table-cell">
+                    <TableCell className="hidden max-w-[12rem] truncate font-mono text-xs text-foreground-subtle lg:table-cell">
                       <MetricValue value={entry.requestId} />
                     </TableCell>
                   </TableRow>

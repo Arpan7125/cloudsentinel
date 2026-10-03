@@ -31,3 +31,16 @@ export function formatDate(dateString: string): string {
     year: 'numeric', month: 'short', day: 'numeric',
   });
 }
+
+/** Display names for cloud and hardware providers as stored by the API. */
+const PROVIDER_LABELS: Record<string, string> = {
+  aws: 'AWS',
+  gcp: 'GCP',
+  azure: 'Azure',
+  'intel-sgx': 'Intel SGX',
+  'on-prem': 'On-premises',
+};
+
+export function providerLabel(provider: string): string {
+  return PROVIDER_LABELS[provider] ?? provider;
+}

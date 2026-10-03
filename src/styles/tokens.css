@@ -13,25 +13,29 @@
 
 :root {
   /* ---- Palette: neutrals ------------------------------------ */
-  --canvas: 210 20% 98%;
+  /* Tuned for a projector: ink on cool paper, with secondary text kept well
+     above 4.5:1 so it survives a washed-out beam and a back-row viewer. */
+  --canvas: 205 25% 94%;
   --surface: 0 0% 100%;
-  --surface-sunken: 210 40% 98%;
+  --surface-sunken: 204 30% 97%;
   --surface-raised: 0 0% 100%;
 
-  --foreground: 222 47% 11%;
-  --foreground-muted: 215 16% 47%;
-  --foreground-subtle: 215 20% 65%;
+  --foreground: 215 51% 11%;
+  --foreground-muted: 213 21% 30%;
+  --foreground-subtle: 213 13% 42%;
 
-  --border: 214 32% 91%;
-  --border-strong: 215 20% 82%;
+  --border: 210 22% 84%;
+  --border-strong: 212 18% 66%;
 
   /* ---- Palette: brand --------------------------------------- */
-  --primary: 221 83% 53%;
-  --primary-foreground: 210 40% 98%;
-  --primary-soft: 214 95% 93%;
+  /* Verdigris: reads as "verified", and stays clear of the red/amber/green
+     severity scale and the blue used for informational states. */
+  --primary: 177 82% 24%;
+  --primary-foreground: 0 0% 100%;
+  --primary-soft: 176 45% 91%;
 
-  --accent: 262 83% 58%;
-  --accent-foreground: 210 40% 98%;
+  --accent: 238 48% 45%;
+  --accent-foreground: 0 0% 100%;
 
   /* ---- Palette: status -------------------------------------- */
   /* Each status has a foreground tuned for >= 4.5:1 on its own soft surface. */
@@ -72,8 +76,11 @@
   --shadow-overlay: 0 20px 40px -12px hsl(222 47% 11% / 0.18);
 
   /* ---- Typography ------------------------------------------- */
-  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+  /* Atkinson Hyperlegible (Braille Institute) was drawn so similar letters and
+     digits cannot be confused — 0/O, 1/l/I, 5/S — which is what a projected
+     dashboard read from the back of a room needs. Both cuts are bundled. */
+  --font-sans: 'Atkinson Hyperlegible Next Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Atkinson Hyperlegible Mono Variable', ui-monospace, 'Cascadia Mono', Consolas, monospace;
 
   /* ---- Motion ----------------------------------------------- */
   /* Referenced by Framer Motion via the helpers in lib/motion.ts. */
@@ -91,30 +98,28 @@
 }
 
 /**
- * Dark theme.
- *
- * The app currently ships light-only (the theme toggle is not mounted), but the
- * tokens are defined so enabling it is a one-line change rather than a rewrite.
+ * Dark theme, selectable from the header. Light is the default because it holds
+ * contrast better on projectors.
  */
 .dark {
-  --canvas: 222 47% 7%;
-  --surface: 222 40% 11%;
-  --surface-sunken: 222 44% 9%;
-  --surface-raised: 222 36% 14%;
+  --canvas: 214 42% 7%;
+  --surface: 213 38% 11%;
+  --surface-sunken: 214 40% 9%;
+  --surface-raised: 213 33% 14%;
 
-  --foreground: 210 40% 96%;
-  --foreground-muted: 215 20% 70%;
-  --foreground-subtle: 215 16% 55%;
+  --foreground: 210 40% 95%;
+  --foreground-muted: 210 25% 80%;
+  --foreground-subtle: 212 16% 64%;
 
-  --border: 217 30% 22%;
-  --border-strong: 217 25% 32%;
+  --border: 213 25% 22%;
+  --border-strong: 213 20% 36%;
 
-  --primary: 217 91% 65%;
-  --primary-foreground: 222 47% 11%;
-  --primary-soft: 221 60% 20%;
+  --primary: 173 62% 52%;
+  --primary-foreground: 214 42% 7%;
+  --primary-soft: 176 40% 16%;
 
-  --accent: 262 83% 70%;
-  --accent-foreground: 222 47% 11%;
+  --accent: 236 80% 76%;
+  --accent-foreground: 214 42% 7%;
 
   --success: 142 69% 58%;
   --success-soft: 142 40% 18%;

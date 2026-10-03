@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Search, RefreshCw, AlertTriangle, CheckCircle2, Server, X, Cloud } from 'lucide-react';
+import { Search, RefreshCw, AlertTriangle, CheckCircle2, Server, X, Cloud, Globe2 } from 'lucide-react';
 import { motion, useReducedMotion, AnimatePresence } from 'framer-motion';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
@@ -12,6 +12,7 @@ import { MetricValue } from '@/components/shared/NotConfigured';
 import { TableSkeleton } from '@/components/shared/Skeleton';
 import { PageHeader, SectionCard } from '@/components/shared/PageHeader';
 import { pageVariants, alertVariants } from '@/lib/motion';
+import { ThreatMap } from '@/components/shared/ThreatMap';
 import type { Severity } from '@/types/security';
 
 const SEVERITY_ORDER: Severity[] = ['critical', 'high', 'medium', 'low', 'info'];
@@ -23,6 +24,14 @@ const SEVERITY_STROKE: Record<Severity, string> = {
   low: 'hsl(var(--severity-low))',
   info: 'hsl(var(--severity-info))',
 };
+
+const TIME_RANGES = [
+  { key: '1h', label: '1h', ms: 60 * 60 * 1000 },
+  { key: '24h', label: '24h', ms: 24 * 60 * 60 * 1000 },
+  { key: '7d', label: '7d', ms: 7 * 24 * 60 * 60 * 1000 },
+  { key: 'all', label: 'All', ms: Infinity },
+] as const;
+type TimeRange = (typeof TIME_RANGES)[number]['key'];
 
 const SOURCE_LABEL: Record<string, string> = {
   'aws-guardduty': 'AWS GuardDuty',
@@ -51,6 +60,14 @@ export default function Threats() {
   const [severityFilter, setSeverityFilter] = useState<'all' | Severity>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [mapRange, setMapRange] = useState<TimeRange>('7d');
+
+  // The map shows incidents detected within the chosen window. Only those whose
+  // source event carried coordinates can be drawn; the rest are counted below
+  // the map rather than placed anywhere.
+  const rangeMs = TIME_RANGES.find((r) => r.key === mapRange)!.ms;
+  const inRange = (threats ?? []).filter((t) => Date.now() - new Date(t.detectedAt).getTime() <= rangeMs);
+  const located = inRange.filter((t) => t.lat !== null && t.lng !== null);
 
   const activeThreats = (threats ?? []).filter((t) => t.status === 'active');
 
@@ -85,6 +102,66 @@ export default function Threats() {
           </Button>
         }
       />
+
+      <SectionCard
+        title="Threat origins"
+        description="Incidents at the location their source event reported. Updates live as events are ingested."
+        actions={
+          <div role="group" aria-label="Time range" className="flex rounded-md border border-border bg-surface-sunken p-0.5">
+            {TIME_RANGES.map((r) => (
+              <button
+                key={r.key}
+                type="button"
+                onClick={() => setMapRange(r.key)}
+                aria-pressed={mapRange === r.key}
+                className={cn(
+                  'rounded-sm px-2.5 py-1 text-xs font-bold transition-colors duration-fast',
+                  mapRange === r.key ? 'bg-primary text-primary-foreground' : 'text-foreground-muted hover:text-foreground'
+                )}
+              >
+                {r.label}
+              </button>
+            ))}
+          </div>
+        }
+        bodyClassName="space-y-3"
+      >
+        {isLoading ? (
+          <div className="aspect-[2/1] w-full animate-pulse rounded-md bg-surface-sunken" />
+        ) : (
+          <div className="relative overflow-hidden rounded-md border border-border bg-canvas">
+            <ThreatMap threats={located} selectedId={selectedId} onSelect={(id) => setSelectedId(id === selectedId ? null : id)} />
+            {located.length === 0 && (
+              <div className="absolute inset-0 flex items-center justify-center p-6">
+                <div className="max-w-sm rounded-card border border-border bg-surface/95 px-5 py-4 text-center shadow-raised">
+                  <Globe2 className="mx-auto h-5 w-5 text-foreground-subtle" aria-hidden="true" />
+                  <p className="mt-2 text-sm font-semibold text-foreground">Nothing to plot in this window</p>
+                  <p className="mt-1 text-xs leading-relaxed text-foreground-muted">
+                    {inRange.length === 0
+                      ? 'No incidents were ingested in this time range.'
+                      : 'None of these incidents reported a location. GuardDuty findings with remote IP geolocation appear here.'}
+                  </p>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+        <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-foreground-muted">
+          <ul className="flex flex-wrap items-center gap-x-4 gap-y-1" aria-label="Severity legend">
+            {SEVERITY_ORDER.filter((s) => s !== 'info').map((sev) => (
+              <li key={sev} className="flex items-center gap-1.5 capitalize">
+                <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: SEVERITY_STROKE[sev] }} aria-hidden="true" />
+                {sev}
+              </li>
+            ))}
+            <li className="text-foreground-subtle">Pulsing: active, detected in the last hour · Faded: resolved</li>
+          </ul>
+          <p className="font-mono tabular-nums">
+            {located.length} plotted
+            {inRange.length - located.length > 0 && ` · ${inRange.length - located.length} without a reported location`}
+          </p>
+        </div>
+      </SectionCard>
 
       <div className="grid gap-6 xl:grid-cols-4">
         <SectionCard
@@ -153,7 +230,7 @@ export default function Threats() {
                     onClick={() => setSeverityFilter(sev)}
                     aria-pressed={severityFilter === sev}
                     className={cn(
-                      'rounded-sm px-2.5 py-1 text-[10px] font-bold capitalize transition-colors duration-fast',
+                      'rounded-sm px-2.5 py-1 text-xs font-bold capitalize transition-colors duration-fast',
                       severityFilter === sev
                         ? 'bg-primary text-primary-foreground'
                         : 'text-foreground-muted hover:text-foreground'
@@ -222,7 +299,7 @@ export default function Threats() {
                       <TableCell>
                         <Badge
                           variant={threat.status === 'active' ? 'destructive' : 'success'}
-                          className="text-[10px] font-semibold capitalize"
+                          className="text-xs font-semibold capitalize"
                         >
                           {threat.status}
                         </Badge>
@@ -318,7 +395,7 @@ export default function Threats() {
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {selectedThreat.affectedResources.length > 0 ? (
                   selectedThreat.affectedResources.map((r) => (
-                    <Badge key={r} variant="secondary" className="gap-1 text-[10px] font-semibold">
+                    <Badge key={r} variant="secondary" className="gap-1 text-xs font-semibold">
                       <Server className="h-2.5 w-2.5" aria-hidden="true" />
                       {r}
                     </Badge>

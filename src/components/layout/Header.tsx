@@ -12,6 +12,7 @@ import { useWebSocket } from '@/hooks/useWebSocket';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { useAlertRecipient, useSaveAlertRecipient } from '@/hooks/useApi';
 import { BASE_URL } from '@/lib/api-client';
+import { ThemeToggle } from '@/components/layout/ThemeToggle';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 
@@ -124,7 +125,7 @@ export function Header() {
           </DropdownMenuTrigger>
 
           <DropdownMenuContent align="end" className="w-56">
-            <DropdownMenuLabel className="text-[10px] font-bold uppercase tracking-wide text-foreground-subtle">
+            <DropdownMenuLabel className="text-xs font-bold text-foreground-subtle">
               Event stream
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
@@ -141,7 +142,7 @@ export function Header() {
             )}
 
             <DropdownMenuSeparator />
-            <DropdownMenuLabel className="text-[10px] font-bold uppercase tracking-wide text-foreground-subtle">
+            <DropdownMenuLabel className="text-xs font-bold text-foreground-subtle">
               Alert recipient
             </DropdownMenuLabel>
             <form
@@ -158,12 +159,12 @@ export function Header() {
                 placeholder="alerts@example.com"
                 value={emailDraft}
                 onChange={(e) => setEmailDraft(e.target.value)}
-                className="min-w-0 flex-1 rounded-sm border border-border bg-surface-sunken px-2 py-1.5 text-[11px] text-foreground focus-visible:border-primary focus-visible:outline-none"
+                className="min-w-0 flex-1 rounded-sm border border-border bg-surface-sunken px-2 py-1.5 text-xs text-foreground focus-visible:border-primary focus-visible:outline-none"
               />
               <Button
                 type="submit"
                 size="sm"
-                className="h-7 px-2 text-[11px]"
+                className="h-7 px-2 text-xs"
                 disabled={saveRecipient.isPending || !emailDraft.trim() || emailDraft.trim() === recipient?.email}
               >
                 Save
@@ -171,6 +172,8 @@ export function Header() {
             </form>
           </DropdownMenuContent>
         </DropdownMenu>
+
+        <ThemeToggle />
 
         <div className="mx-1 h-6 w-px bg-border" aria-hidden="true" />
 
@@ -182,7 +185,7 @@ export function Header() {
               className="flex items-center gap-2 rounded-md px-2 py-1 transition-colors duration-fast hover:bg-surface-sunken"
             >
               <Avatar className="h-7 w-7 border border-border">
-                <AvatarFallback className="bg-primary text-[11px] font-bold text-primary-foreground">
+                <AvatarFallback className="bg-primary text-xs font-bold text-primary-foreground">
                   {initials}
                 </AvatarFallback>
               </Avatar>
@@ -190,7 +193,7 @@ export function Header() {
                 <span className="block text-xs font-semibold leading-none text-foreground">
                   {user?.username ?? 'Not signed in'}
                 </span>
-                <span className="mt-0.5 block text-[10px] leading-none text-foreground-muted">
+                <span className="mt-0.5 block text-xs leading-none text-foreground-muted">
                   {user?.role ?? '—'}
                 </span>
               </span>

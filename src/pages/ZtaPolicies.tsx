@@ -73,7 +73,7 @@ export default function ZtaPolicies() {
         }
         actions={
           activeCount !== null && (
-            <Badge variant="success" className="gap-1 text-[10px] font-semibold uppercase tracking-wider">
+            <Badge variant="success" className="gap-1 text-xs font-semibold">
               <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
               {activeCount} active
             </Badge>
@@ -193,7 +193,7 @@ export default function ZtaPolicies() {
             The policy decision point computes a trust score as a weighted sum of four signals derived from
             each session's stored attributes:
           </p>
-          <code className="block rounded-md border border-border bg-surface-sunken px-3 py-2.5 text-center font-mono text-[11px] text-primary">
+          <code className="block rounded-md border border-border bg-surface-sunken px-3 py-2.5 text-center font-mono text-xs text-primary">
             T = 0.30·Identity + 0.25·Device + 0.25·Behaviour + 0.20·Network
           </code>
           <p>
@@ -206,7 +206,7 @@ export default function ZtaPolicies() {
         <div className="rounded-md border border-border bg-surface-sunken p-4">
           <div className="flex items-center gap-2 text-primary">
             <BookOpen className="h-4 w-4" aria-hidden="true" />
-            <span className="text-[11px] font-semibold uppercase tracking-wide">Weights are fixed</span>
+            <span className="text-xs font-semibold">Weights are fixed</span>
           </div>
           {/*
             This screen intentionally offers no weight sliders. The version
@@ -215,7 +215,7 @@ export default function ZtaPolicies() {
             affecting any policy decision. Threshold what-ifs belong on the
             evaluation tool, which runs against real sessions.
           */}
-          <p className="mt-2 text-[11px] leading-relaxed text-foreground-muted">
+          <p className="mt-2 text-xs leading-relaxed text-foreground-muted">
             These weights are defined in the scoring engine and are the same ones applied to every session.
             To test how a different trust threshold would affect access, use the policy evaluation tool on
             the Anomaly Detection page — it runs against your live sessions and lists which would be denied.
@@ -256,14 +256,14 @@ export default function ZtaPolicies() {
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <p className="text-sm font-semibold text-foreground">{policy.name}</p>
-                        <Badge variant={status.variant} className="text-[9px] font-semibold">{status.label}</Badge>
+                        <Badge variant={status.variant} className="text-xs font-semibold">{status.label}</Badge>
                       </div>
                       <p className="mt-0.5 text-xs text-foreground-muted">{policy.description}</p>
                     </div>
                   </div>
 
                   <div className="flex shrink-0 items-center gap-5 self-end sm:self-auto">
-                    <dl className="flex gap-4 text-[10px]">
+                    <dl className="flex gap-4 text-xs">
                       <div>
                         <dt className="metric-label">Rules</dt>
                         <dd className="mt-0.5 font-mono text-foreground">{policy.ruleCount}</dd>

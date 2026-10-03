@@ -39,8 +39,8 @@ export const useAppStore = create<AppState>()(
       toggleMobileNav: () => set((s) => ({ mobileNavOpen: !s.mobileNavOpen })),
       setMobileNavOpen: (open) => set({ mobileNavOpen: open }),
 
-      // Theme — default dark
-      theme: 'dark',
+      // Theme — light by default; it holds contrast better on projectors.
+      theme: 'light',
       toggleTheme: () =>
         set((s) => {
           const next = s.theme === 'dark' ? 'light' : 'dark';

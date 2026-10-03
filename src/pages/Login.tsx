@@ -78,7 +78,6 @@ export default function Login() {
 
   return (
     <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-canvas px-4">
-      <div className="absolute inset-0 bg-dot-grid opacity-60" aria-hidden="true" />
       <div
         className="absolute -left-40 -top-40 h-96 w-96 rounded-full bg-primary/10 blur-3xl"
         aria-hidden="true"
@@ -174,7 +173,7 @@ export default function Login() {
             </Button>
           </form>
 
-          <p className="mt-6 border-t border-border pt-4 text-center text-[11px] leading-relaxed text-foreground-subtle">
+          <p className="mt-6 border-t border-border pt-4 text-center text-xs leading-relaxed text-foreground-subtle">
             The initial account is created from <code className="font-mono">ADMIN_PASSWORD</code> on
             first run. All actions are recorded in the audit trail.
           </p>

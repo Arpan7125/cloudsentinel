@@ -18,6 +18,7 @@ and nothing reports a security verdict without a real verification behind it.
 | **Device posture** | **Real, opt-in** | `scripts/device-posture-agent.mjs` reads Windows' own status — antivirus/endpoint protection (Security Center), BitLocker on the system drive, days since the last update — and reports it to `POST /api/v1/device-posture` with `DEVICE_POSTURE_SECRET`. Reports apply only to the user's sessions from the same machine. Unreadable values count as unverified. |
 | **Cloud event ingestion** | **Real, opt-in** | `POST /api/v1/events/cloud` parses AWS GuardDuty Findings (via EventBridge) and GCP Pub/Sub push messages. Unrecognised payloads are rejected with 400. Requires `CLOUD_EVENTS_SECRET`; returns 503 until set. |
 | **Anomaly detection** | **Real heuristic** — not ML | Documented rules with fixed weights over live sessions and threats. There is no trained model, no training set, and therefore no precision/recall/F1 — computing those needs ground-truth labels this platform does not have. |
+| **Threat map** | **Real** | World map on the Threats page plotting ingested incidents at the coordinates their source event reported (GuardDuty remote-IP geolocation). Incidents without coordinates are counted, never placed. Country outlines are bundled (Natural Earth via `world-atlas`), so it works offline. |
 | **Audit trail** | **Real** | Append-only SQLite table with request-ID correlation. Not cryptographically signed. |
 | **Alert email** | **Real** | Nodemailer. With no SMTP host configured, mail goes to an Ethereal test inbox and the UI says so. |
 | **TEE remote attestation** | **Honest placeholder** | Verifying an enclave quote needs attesting hardware (Intel SGX/TDX, AMD SEV-SNP) and a reachable Intel PCS / AMD KDS endpoint. Neither exists in a local demo, so the Attestation and Workloads pages render "not connected" and name the variables that would enable it. They never render a pass/fail. |
@@ -96,7 +97,13 @@ remaining work for this capability.
 All colour, radius, shadow, spacing and typography values live in
 [`src/styles/tokens.css`](src/styles/tokens.css); `tailwind.config.ts` maps its scales
 onto those variables and defines no literal values of its own. Every token pair used
-for text clears WCAG AA (lowest measured 4.74:1).
+for text clears WCAG AA in both themes (lowest measured 4.84:1; secondary text is
+8.9:1 in light and 10.6:1 in dark).
+
+The design is tuned for projection: light theme by default (switchable in the
+header), Atkinson Hyperlegible Next and Mono bundled with the app so it renders
+offline, a 17px root size, sentence-case labels of at least 12px, and key numbers
+set large enough to read from the back of a room.
 
 Motion goes through [`src/lib/motion.ts`](src/lib/motion.ts), which collapses to
 opacity-only or instant variants under `prefers-reduced-motion`, backed by a CSS

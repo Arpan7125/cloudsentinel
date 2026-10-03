@@ -121,11 +121,11 @@ export default function Compliance() {
                       <Icon className={cn('h-3.5 w-3.5 shrink-0', meta.tone)} aria-hidden="true" />
                       {meta.shortName}
                     </p>
-                    <p className="text-[10px] text-foreground-muted">
+                    <p className="text-xs text-foreground-muted">
                       {fw.totalControls} control{fw.totalControls === 1 ? '' : 's'} assessed
                     </p>
                     {fw.totalControls > 0 && (
-                      <Badge variant={cert.variant} className="text-[10px] font-semibold">{cert.label}</Badge>
+                      <Badge variant={cert.variant} className="text-xs font-semibold">{cert.label}</Badge>
                     )}
                   </div>
 

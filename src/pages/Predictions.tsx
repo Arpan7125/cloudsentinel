@@ -167,7 +167,7 @@ export default function Predictions() {
                 ))}
               </div>
 
-              <div className="rounded-md border border-border bg-surface-sunken p-3 text-[11px] leading-relaxed text-foreground-muted">
+              <div className="rounded-md border border-border bg-surface-sunken p-3 text-xs leading-relaxed text-foreground-muted">
                 Computed over {assessment.inputs.activeSessions} active session
                 {assessment.inputs.activeSessions === 1 ? '' : 's'} and {assessment.inputs.activeThreats} active
                 threat{assessment.inputs.activeThreats === 1 ? '' : 's'}.
@@ -304,7 +304,7 @@ export default function Predictions() {
                     <TableCell>
                       <span
                         className={cn(
-                          'rounded-sm border px-2 py-0.5 text-[10px] font-bold uppercase',
+                          'rounded-sm border px-2 py-0.5 text-xs font-bold',
                           severityTone[f.predictedSeverity]
                         )}
                       >
@@ -326,7 +326,7 @@ export default function Predictions() {
                               ? 'destructive'
                               : 'warning'
                         }
-                        className="text-[10px] font-semibold"
+                        className="text-xs font-semibold"
                       >
                         {f.actualOutcome}
                       </Badge>

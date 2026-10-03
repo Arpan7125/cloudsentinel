@@ -52,7 +52,7 @@ export function NotConfigured({
             {requires.map((key) => (
               <code
                 key={key}
-                className="rounded-sm border border-border bg-surface px-2 py-1 font-mono text-[11px] text-foreground-muted"
+                className="rounded-sm border border-border bg-surface px-2 py-1 font-mono text-xs text-foreground-muted"
               >
                 {key}
               </code>

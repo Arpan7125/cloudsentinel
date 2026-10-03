@@ -107,7 +107,7 @@ export function Sidebar() {
         {!collapsed && (
           <span className="min-w-0">
             <span className="block truncate text-sm font-bold leading-none text-foreground">CloudSentinel</span>
-            <span className="mt-0.5 block text-[10px] leading-none text-foreground-muted">Security Platform</span>
+            <span className="mt-0.5 block text-xs leading-none text-foreground-muted">Security Platform</span>
           </span>
         )}
       </div>

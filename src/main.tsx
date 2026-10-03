@@ -8,15 +8,13 @@ const stored = localStorage.getItem('cloudsentinel-app-state');
 if (stored) {
   try {
     const parsed = JSON.parse(stored);
-    const theme = parsed?.state?.theme ?? 'dark';
+    const theme = parsed?.state?.theme ?? 'light';
     document.documentElement.classList.toggle('dark', theme === 'dark');
   } catch {
-    document.documentElement.classList.add('dark');
+    document.documentElement.classList.remove('dark');
   }
-} else {
-  // Default: dark mode
-  document.documentElement.classList.add('dark');
 }
+// No stored preference: light, which holds contrast better on projectors.
 
 // Every request goes to the real API. There is no mock layer.
 createRoot(document.getElementById('root')!).render(

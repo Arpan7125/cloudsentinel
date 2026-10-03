@@ -4,7 +4,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useAttestationSummary, useAttestationRecords } from '@/hooks/useSecurityData';
-import { formatRelativeTime, formatDate, cn } from '@/lib/utils';
+import { formatRelativeTime, formatDate, cn, providerLabel } from '@/lib/utils';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { NotConfigured, MetricValue } from '@/components/shared/NotConfigured';
 import { TableSkeleton, Skeleton } from '@/components/shared/Skeleton';
@@ -108,7 +108,7 @@ export default function Attestation() {
                   <dd className={cn('font-mono text-sm font-bold tabular-nums', tone)}>
                     <MetricValue value={value ?? null} />
                   </dd>
-                  <dt className="mt-0.5 text-[10px] text-foreground-muted">{label}</dt>
+                  <dt className="mt-0.5 text-xs text-foreground-muted">{label}</dt>
                 </div>
               ))}
             </dl>
@@ -162,8 +162,8 @@ export default function Attestation() {
                             <p className="text-xs text-foreground-muted">{record.resourceType}</p>
                           </TableCell>
                           <TableCell className="hidden md:table-cell">
-                            <Badge variant="secondary" className="text-[10px] font-semibold uppercase">
-                              {record.provider}
+                            <Badge variant="secondary" className="text-xs font-semibold">
+                              {providerLabel(record.provider)}
                             </Badge>
                           </TableCell>
                           <TableCell className="hidden font-mono text-xs text-foreground-muted lg:table-cell">

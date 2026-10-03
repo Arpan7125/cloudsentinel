@@ -57,12 +57,12 @@ export function ThreatChart({ data }: ThreatChartProps) {
         </defs>
 
         <CartesianGrid strokeDasharray="3 3" vertical={false} />
-        <XAxis dataKey="date" tick={{ fontSize: 11 }} tickLine={false} axisLine={false} />
+        <XAxis dataKey="date" tick={{ fontSize: 13, fill: 'hsl(var(--foreground-muted))' }} tickLine={false} axisLine={false} />
         {/* allowDecimals=false: these are counts of incidents, so a "2.5" tick
             would imply a precision the data does not have. */}
-        <YAxis tick={{ fontSize: 11 }} tickLine={false} axisLine={false} allowDecimals={false} />
+        <YAxis tick={{ fontSize: 13, fill: 'hsl(var(--foreground-muted))' }} tickLine={false} axisLine={false} allowDecimals={false} />
         <Tooltip content={<CustomTooltip />} />
-        <Legend formatter={(value) => <span className="text-xs capitalize text-foreground-muted">{value}</span>} />
+        <Legend formatter={(value) => <span className="text-sm capitalize text-foreground-muted">{value}</span>} />
 
         {SERIES.map(({ key, color }) => (
           <Area

@@ -4,6 +4,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { AppLayout } from '@/components/layout/AppLayout';
 import { queryClient } from '@/lib/queryClient';
 import { Toaster } from 'sonner';
+import { useAppStore } from '@/store/useAppStore';
 
 // Lazy-loaded pages
 import { lazy, Suspense } from 'react';
@@ -46,6 +47,7 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
 }
 
 export default function App() {
+  const theme = useAppStore((s) => s.theme);
   return (
     <QueryClientProvider client={queryClient}>
       <TooltipProvider delayDuration={300}>
@@ -99,7 +101,7 @@ export default function App() {
             <Route path="*" element={<Navigate to="/overview" replace />} />
           </Routes>
         </BrowserRouter>
-        <Toaster position="bottom-right" theme="dark" richColors closeButton />
+        <Toaster position="bottom-right" theme={theme} richColors closeButton />
       </TooltipProvider>
     </QueryClientProvider>
   );
