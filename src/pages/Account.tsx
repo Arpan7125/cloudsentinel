@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import QRCode from 'qrcode';
 import { KeyRound, ShieldCheck, ShieldOff, Copy, LockKeyhole } from 'lucide-react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { toast } from 'sonner';
@@ -118,7 +119,9 @@ export default function Account() {
           >
             <ol className="list-decimal space-y-3 pl-4 text-xs leading-relaxed text-foreground-muted">
               <li>
-                In your authenticator app, add an account and choose to enter a setup key. Use account name
+                Scan this code with your authenticator app:
+                <SetupQr uri={setup.data.otpauthUri} />
+                Or add an account manually and choose to enter a setup key. Use account name
                 “CloudSentinel:{user?.username}”, this key, and the time-based option:
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   <code className="break-all rounded-md border border-border bg-surface-sunken px-3 py-2 font-mono text-sm tracking-wider text-foreground">
@@ -211,5 +214,30 @@ function PasswordCard({ username }: { username?: string }) {
         </div>
       </form>
     </SectionCard>
+  );
+}
+
+/**
+ * The otpauth:// enrolment link as a QR code. Rendered in the browser, so the
+ * secret it carries is never sent to a third-party QR service.
+ */
+function SetupQr({ uri }: { uri: string }) {
+  const [src, setSrc] = useState<string | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    QRCode.toDataURL(uri, { margin: 1, width: 192, errorCorrectionLevel: 'M' })
+      .then((url) => { if (!cancelled) setSrc(url); })
+      .catch(() => { if (!cancelled) setSrc(null); });
+    return () => { cancelled = true; };
+  }, [uri]);
+  if (!src) return null;
+  return (
+    <img
+      src={src}
+      width={192}
+      height={192}
+      alt="QR code for adding CloudSentinel to an authenticator app"
+      className="my-3 rounded-md border border-border bg-white p-1"
+    />
   );
 }
