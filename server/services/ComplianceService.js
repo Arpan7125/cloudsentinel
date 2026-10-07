@@ -1,5 +1,5 @@
 import { randomBytes } from 'crypto';
-import { NotFoundError } from '../middleware/errorHandler.js';
+import { NotFoundError, ConflictError } from '../middleware/errorHandler.js';
 
 export class ComplianceService {
   constructor(complianceRepo, auditService) {
@@ -17,6 +17,14 @@ export class ComplianceService {
 
   /** Records an assessment of one control, as entered by the assessor. */
   createControl(fields, auditCtx) {
+    // One record per control per framework. A second assessment of the same
+    // control would otherwise count twice in the framework score.
+    const existing = this.repo.findByControlId(fields.framework, fields.controlId);
+    if (existing) {
+      throw new ConflictError(
+        `Control ${existing.controlId} is already recorded for this framework. Update the existing assessment instead.`
+      );
+    }
     const control = this.repo.create({ id: randomBytes(8).toString('hex'), ...fields });
     this.audit.log({
       ...auditCtx,

@@ -48,7 +48,11 @@ export class ThreatRepository {
   }
 
   updateStatus(id, status) {
-    this.db.prepare("UPDATE threats SET status=?, updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").run(status, id);
+    // resolved_at records when the incident was closed; reopening clears it.
+    this.db.prepare(`UPDATE threats SET status=?,
+        resolved_at = CASE WHEN ? = 'resolved' THEN COALESCE(resolved_at, strftime('%Y-%m-%dT%H:%M:%fZ','now')) ELSE NULL END,
+        updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
+      WHERE id=?`).run(status, status, id);
     return this.findById(id);
   }
 

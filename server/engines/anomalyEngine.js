@@ -50,7 +50,7 @@ export class AnomalyEngine {
       const assessment = this.score({ sessions, threats });
       if (!assessment.finding) return;
 
-      this.repos.predictions.insert({
+      const prediction = {
         threatType: assessment.finding.label,
         predictedSeverity: assessment.finding.severity,
         confidence: assessment.score,
@@ -59,7 +59,14 @@ export class AnomalyEngine {
         networkScore: assessment.components.network,
         identityScore: assessment.components.identity,
         dataScore: assessment.components.data,
-      });
+      };
+
+      // The tick runs every minute. When nothing has changed, the same finding
+      // is still open; recording it again would inflate "findings recorded".
+      const [latest] = this.repos.predictions.findRecent(1);
+      if (isSameOpenFinding(latest, prediction)) return;
+
+      this.repos.predictions.insert(prediction);
 
       logger.info(
         `[Anomaly Engine] Heuristic finding: ${assessment.finding.label} `
@@ -155,4 +162,19 @@ export class AnomalyEngine {
 
     return { label: labels[dominant], dominantComponent: dominant, severity, recommendedAction };
   }
+}
+
+/**
+ * True when the most recent recorded finding is still awaiting review and has
+ * the same type, severity, score and component scores as the new one.
+ */
+export function isSameOpenFinding(latest, prediction) {
+  return Boolean(latest)
+    && latest.actualOutcome === 'Pending'
+    && latest.threatType === prediction.threatType
+    && latest.predictedSeverity === prediction.predictedSeverity
+    && latest.confidence === prediction.confidence
+    && latest.scores.network === prediction.networkScore
+    && latest.scores.identity === prediction.identityScore
+    && latest.scores.data === prediction.dataScore;
 }

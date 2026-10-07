@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { ApiResponse } from '../middleware/responseEnvelope.js';
-import { requireAuth } from '../middleware/auth.js';
+import { requireAuth, requireRole } from '../middleware/auth.js';
 
 export function createThreatRoutes(threatService) {
   const router = Router();
@@ -27,7 +27,8 @@ export function createThreatRoutes(threatService) {
     }
   });
 
-  router.post('/:id/resolve', (req, res, next) => {
+  // Closing an incident is an analyst action; Viewers can read but not change it.
+  router.post('/:id/resolve', requireRole('Admin', 'Analyst'), (req, res, next) => {
     try {
       const threat = threatService.updateStatus(req.params.id, 'resolved', req.audit);
       res.json(ApiResponse.success(threat));

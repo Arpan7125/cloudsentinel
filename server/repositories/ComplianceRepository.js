@@ -14,6 +14,13 @@ export class ComplianceRepository {
     return row ? this._parseControl(row) : null;
   }
 
+  /** The control with this ID in this framework, if one is already recorded (IDs compare case-insensitively). */
+  findByControlId(framework, controlId) {
+    const row = this.db.prepare('SELECT * FROM compliance_controls WHERE framework=? AND lower(control_id)=lower(?)')
+      .get(framework, controlId);
+    return row ? this._parseControl(row) : null;
+  }
+
   create({ id, framework, controlId, controlName, category, status, score, maxScore, evidence, remediationDue }) {
     this.db.prepare(`INSERT INTO compliance_controls
       (id, control_id, control_name, category, framework, status, score, max_score, evidence, remediation_due)

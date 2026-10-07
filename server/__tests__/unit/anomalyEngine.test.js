@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { AnomalyEngine } from '../../engines/anomalyEngine.js';
+import { AnomalyEngine, isSameOpenFinding } from '../../engines/anomalyEngine.js';
 
 const engine = new AnomalyEngine({}, { emit: () => {} });
 
@@ -119,5 +119,54 @@ describe('AnomalyEngine (heuristic scorer)', () => {
       const result = engine.score({ sessions: [cleanSession], threats: [{ severity: 'high' }] });
       expect(result.inputs).toEqual({ activeSessions: 1, activeThreats: 1 });
     });
+  });
+});
+
+describe('AnomalyEngine tick', () => {
+  // Weak identity on every session produces a stable, reportable finding.
+  const weakSession = { ...cleanSession, mfaStatus: 'none', deviceStatus: 'non-compliant' };
+
+  function engineWith(stored) {
+    const repos = {
+      sessions: { findAll: () => [weakSession] },
+      threats: { findAll: () => [{ severity: 'high', riskScore: 80 }] },
+      predictions: {
+        findRecent: (n) => stored.slice(-n).reverse(),
+        insert: (p) => stored.push({
+          threatType: p.threatType,
+          predictedSeverity: p.predictedSeverity,
+          confidence: p.confidence,
+          actualOutcome: p.actualOutcome,
+          scores: { network: p.networkScore, identity: p.identityScore, data: p.dataScore },
+        }),
+      },
+    };
+    return new AnomalyEngine(repos, { emit: () => {} });
+  }
+
+  it('does not re-record an identical finding that is still pending', () => {
+    const stored = [];
+    const e = engineWith(stored);
+    e.tick();
+    e.tick();
+    e.tick();
+    expect(stored).toHaveLength(1);
+  });
+
+  it('records it again once the earlier one has been reviewed', () => {
+    const stored = [];
+    const e = engineWith(stored);
+    e.tick();
+    stored[0].actualOutcome = 'Confirmed';
+    e.tick();
+    expect(stored).toHaveLength(2);
+  });
+
+  it('treats a change in score as a new finding', () => {
+    const latest = { threatType: 'x', predictedSeverity: 'Low', confidence: 50, actualOutcome: 'Pending', scores: { network: 0, identity: 100, data: 50 } };
+    const same = { threatType: 'x', predictedSeverity: 'Low', confidence: 50, networkScore: 0, identityScore: 100, dataScore: 50 };
+    expect(isSameOpenFinding(latest, same)).toBe(true);
+    expect(isSameOpenFinding(latest, { ...same, confidence: 51 })).toBe(false);
+    expect(isSameOpenFinding(undefined, same)).toBe(false);
   });
 });

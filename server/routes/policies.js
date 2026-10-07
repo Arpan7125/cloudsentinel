@@ -40,7 +40,7 @@ export function createPolicyRoutes(policyService) {
   });
 
   /** Persists an enable/disable so the dashboard toggle changes real state. */
-  router.patch('/:id/status', validate(policyStatusSchema), (req, res, next) => {
+  router.patch('/:id/status', requireRole('Admin', 'Analyst'), validate(policyStatusSchema), (req, res, next) => {
     try {
       const updated = policyService.setStatus(req.params.id, req.body.status, req.audit);
       res.json(ApiResponse.success(updated));
