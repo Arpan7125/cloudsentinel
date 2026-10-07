@@ -1,18 +1,29 @@
+// Must be the first import. ES modules are evaluated before this file's body
+// runs, so a dotenv.config() call further down came too late for any module
+// that read process.env at import time.
+import 'dotenv/config';
 import { createServer } from 'http';
 import { createContainer } from './server/container.js';
 import { createApp } from './server/app.js';
 import { initWebSocket } from './server/websocket.js';
 import { startEngines } from './server/engines/index.js';
 import { logger } from './server/middleware/logger.js';
-import dotenv from 'dotenv';
-
-dotenv.config();
 
 const PORT = process.env.PORT || 3001;
 
 async function startServer() {
   try {
     logger.info('[Server] Launching CloudSentinel Orchestration Core...');
+
+    // Tokens and stored TOTP secrets are keyed on JWT_SECRET. Refuse to start
+    // without it rather than run on a guessable default.
+    if (!process.env.JWT_SECRET) {
+      console.error('Fatal: JWT_SECRET is not set. Add a long random value to .env and restart.');
+      process.exit(1);
+    }
+    if (!process.env.JWT_REFRESH_SECRET) {
+      logger.warn('[Server] JWT_REFRESH_SECRET is not set; refresh tokens will be signed with JWT_SECRET.');
+    }
 
     // 1. Initialize Dependency Injection Container
     const container = await createContainer({

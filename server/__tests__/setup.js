@@ -17,3 +17,7 @@ process.env.CLOUDSENTINEL_DB_PATH = dbPath;
 // A fresh random password for the throwaway admin account. Always overridden,
 // so a real ADMIN_PASSWORD from .env never appears in test traffic.
 process.env.ADMIN_PASSWORD = randomBytes(18).toString('base64url');
+
+// Token signing has no built-in fallback secret, so the suite supplies its own.
+process.env.JWT_SECRET = randomBytes(32).toString('base64url');
+process.env.JWT_REFRESH_SECRET = randomBytes(32).toString('base64url');

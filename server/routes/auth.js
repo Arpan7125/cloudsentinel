@@ -3,7 +3,7 @@ import bcrypt from 'bcryptjs';
 import { ApiResponse } from '../middleware/responseEnvelope.js';
 import { validate, loginSchema, mfaCodeSchema, passwordChangeSchema } from '../middleware/validate.js';
 import { loginLimiter } from '../middleware/rateLimit.js';
-import { signToken, signRefreshToken, verifyToken, requireAuth } from '../middleware/auth.js';
+import { signToken, signRefreshToken, verifyToken, verifyRefreshToken, requireAuth } from '../middleware/auth.js';
 import { getDb } from '../db.js';
 
 export function createAuthRoutes(auditService, sessionService, mfaService, accountService) {
@@ -91,7 +91,7 @@ export function createAuthRoutes(auditService, sessionService, mfaService, accou
       return res.status(401).json(ApiResponse.error('Refresh token missing', 'ERR_UNAUTHORIZED', 401));
     }
     try {
-      const decoded = verifyToken(refreshToken);
+      const decoded = verifyRefreshToken(refreshToken);
       if (!sessionService.isActive(decoded.sid)) {
         res.clearCookie('cs-refresh-token');
         return res.status(401).json(ApiResponse.error('Session has been revoked or has expired', 'ERR_UNAUTHORIZED', 401));
@@ -173,13 +173,13 @@ export function createAuthRoutes(auditService, sessionService, mfaService, accou
     // Ends the session named by the refresh cookie, or failing that the access
     // token. Either may already be expired; logout still succeeds.
     const candidates = [
-      req.cookies['cs-refresh-token'],
-      req.headers.authorization?.startsWith('Bearer ') ? req.headers.authorization.slice(7) : null,
+      [req.cookies['cs-refresh-token'], verifyRefreshToken],
+      [req.headers.authorization?.startsWith('Bearer ') ? req.headers.authorization.slice(7) : null, verifyToken],
     ];
-    for (const token of candidates) {
+    for (const [token, verify] of candidates) {
       if (!token) continue;
       try {
-        const decoded = verifyToken(token);
+        const decoded = verify(token);
         if (decoded.sid) {
           sessionService.end(decoded.sid);
           auditService.log({

@@ -1,22 +1,59 @@
 import jwt from 'jsonwebtoken';
 import { ApiResponse } from './responseEnvelope.js';
 
-const JWT_SECRET = process.env.JWT_SECRET ?? 'dev-only-insecure-secret-change-me';
+/**
+ * Secrets are read when a token is signed or checked, not at import time.
+ * server.js loads .env after its imports have been evaluated, so a module-level
+ * read here used to see an empty JWT_SECRET and silently fall back to a
+ * hard-coded string that anyone could use to forge tokens. There is no
+ * fallback now: without JWT_SECRET, signing and verification both fail.
+ */
+export function accessSecret() {
+  const secret = process.env.JWT_SECRET;
+  if (!secret) throw new Error('JWT_SECRET is not set');
+  return secret;
+}
+
+let warnedRefreshFallback = false;
+function refreshSecret() {
+  if (process.env.JWT_REFRESH_SECRET) return process.env.JWT_REFRESH_SECRET;
+  if (!warnedRefreshFallback) {
+    warnedRefreshFallback = true;
+    console.warn('[Auth] JWT_REFRESH_SECRET is not set; refresh tokens are signed with JWT_SECRET. '
+      + 'They still cannot be used as access tokens (the token type is checked), but set a separate secret.');
+  }
+  return accessSecret();
+}
+
+// Distinguishes the two token kinds. An access token is only accepted where
+// typ is "access"; a refresh token only at /auth/refresh and /auth/logout.
+const ACCESS = 'access';
+const REFRESH = 'refresh';
 
 export class AuthError extends Error {
   constructor(message) { super(message); this.name = 'AuthError'; }
 }
 
 export function signToken(payload) {
-  return jwt.sign(payload, JWT_SECRET, { expiresIn: '15m', issuer: 'cloudsentinel' });
+  return jwt.sign({ ...payload, typ: ACCESS }, accessSecret(), { expiresIn: '15m', issuer: 'cloudsentinel' });
 }
 
 export function signRefreshToken(payload) {
-  return jwt.sign(payload, JWT_SECRET, { expiresIn: '7d', issuer: 'cloudsentinel' });
+  return jwt.sign({ ...payload, typ: REFRESH }, refreshSecret(), { expiresIn: '7d', issuer: 'cloudsentinel' });
 }
 
+/** Verifies an access token. A refresh token, or any token without typ "access", is rejected. */
 export function verifyToken(token) {
-  return jwt.verify(token, JWT_SECRET, { issuer: 'cloudsentinel' });
+  const decoded = jwt.verify(token, accessSecret(), { issuer: 'cloudsentinel' });
+  if (decoded.typ !== ACCESS) throw new AuthError('Not an access token');
+  return decoded;
+}
+
+/** Verifies a refresh token. An access token is rejected. */
+export function verifyRefreshToken(token) {
+  const decoded = jwt.verify(token, refreshSecret(), { issuer: 'cloudsentinel' });
+  if (decoded.typ !== REFRESH) throw new AuthError('Not a refresh token');
+  return decoded;
 }
 
 /**

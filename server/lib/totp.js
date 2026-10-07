@@ -107,7 +107,8 @@ export function otpauthUri(secretBase32, accountName, issuer = 'CloudSentinel') 
  * second factors.
  */
 function storageKey() {
-  const base = process.env.JWT_SECRET ?? 'dev-only-insecure-secret-change-me';
+  const base = process.env.JWT_SECRET;
+  if (!base) throw new Error('JWT_SECRET is not set');
   return createHash('sha256').update(`cloudsentinel:totp:${base}`).digest();
 }
 

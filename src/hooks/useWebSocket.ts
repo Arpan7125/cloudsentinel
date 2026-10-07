@@ -2,6 +2,7 @@ import { useEffect, useCallback } from 'react';
 import { useSecurityStore } from '@/store/useSecurityStore';
 import { queryClient } from '@/lib/queryClient';
 import { toast } from 'sonner';
+import { BASE_URL } from '@/lib/api-client';
 
 let socket: WebSocket | null = null;
 let reconnectTimeout: ReturnType<typeof setTimeout> | null = null;
@@ -9,10 +10,39 @@ const sendBuffer: string[] = [];
 let autoReconnect = true;
 const recentEventIds = new Set<string>();
 
-const connect = () => {
+// Set after a connection attempt that never opened — usually an expired access
+// token — so the next attempt fetches a fresh one first.
+let refreshBeforeConnect = false;
+// True while connect() is awaiting a token, so overlapping calls (the layout
+// and the header both mount the hook) open one socket, not two.
+let connecting = false;
+
+/** Exchanges the httpOnly refresh cookie for a new access token. */
+async function refreshAccessToken(): Promise<string | null> {
+  try {
+    const res = await fetch(`${BASE_URL}/api/v1/auth/refresh`, { method: 'POST', credentials: 'include' });
+    if (!res.ok) return null;
+    const token = (await res.json())?.data?.token as string | undefined;
+    if (token) localStorage.setItem('cs-token', token);
+    return token ?? null;
+  } catch {
+    return null;
+  }
+}
+
+const scheduleReconnect = () => {
+  if (autoReconnect && !reconnectTimeout) {
+    reconnectTimeout = setTimeout(() => {
+      reconnectTimeout = null;
+      void connect();
+    }, 5000);
+  }
+};
+
+const connect = async () => {
   const store = useSecurityStore.getState();
 
-  if (socket && (socket.readyState === WebSocket.CONNECTING || socket.readyState === WebSocket.OPEN)) {
+  if (connecting || (socket && (socket.readyState === WebSocket.CONNECTING || socket.readyState === WebSocket.OPEN))) {
     return;
   }
 
@@ -24,16 +54,34 @@ const connect = () => {
   console.log('[useWebSocket] Connecting to security event stream...');
   store.setWsStatus('reconnecting');
 
+  // The server only accepts the stream for a signed-in session.
+  let token = localStorage.getItem('cs-token');
+  if (!token || refreshBeforeConnect) {
+    connecting = true;
+    token = (await refreshAccessToken()) ?? token;
+    connecting = false;
+    refreshBeforeConnect = false;
+  }
+  if (!token) {
+    // Signed out. The layout reconnects after the next sign-in.
+    store.setWsStatus('disconnected');
+    return;
+  }
+
   // Same origin as the page; Vite proxies /ws to the API server.
   const wsBase = import.meta.env.VITE_API_URL
     ? import.meta.env.VITE_API_URL.replace(/^http/, 'ws')
     : `${window.location.protocol === 'https:' ? 'wss' : 'ws'}://${window.location.host}`;
   const url = `${wsBase}/ws`;
 
-  const ws = new WebSocket(url);
+  // Browsers cannot set headers on a WebSocket, so the access token travels as
+  // a subprotocol (kept out of URLs and access logs).
+  const ws = new WebSocket(url, ['cloudsentinel.v1', `bearer.${token}`]);
   socket = ws;
+  let opened = false;
 
   ws.onopen = () => {
+    opened = true;
     console.log('[useWebSocket] Event stream connected.');
     store.setWsStatus('connected');
     autoReconnect = true;
@@ -50,16 +98,15 @@ const connect = () => {
     });
   };
 
-  ws.onclose = () => {
+  ws.onclose = (event) => {
     console.log('[useWebSocket] Connection closed.');
     socket = null;
     store.setWsStatus('disconnected');
 
-    if (autoReconnect) {
-      reconnectTimeout = setTimeout(() => {
-        connect();
-      }, 5000);
-    }
+    // Rejected at the handshake, or closed by the server because the session
+    // ended: get a fresh access token before trying again.
+    if (!opened || event.code === 4401) refreshBeforeConnect = true;
+    scheduleReconnect();
   };
 
   ws.onerror = (err) => {
@@ -214,11 +261,11 @@ export function useWebSocket() {
 
   const connectManual = useCallback(() => {
     autoReconnect = true;
-    connect();
+    void connect();
   }, []);
 
   useEffect(() => {
-    connect();
+    void connect();
     return () => {
       // Keep socket open across hooks lifecycle to maintain single connection
     };

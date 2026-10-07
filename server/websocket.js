@@ -1,12 +1,60 @@
 import { WebSocketServer } from 'ws';
 import { Events } from './eventBus.js';
 import { logger } from './middleware/logger.js';
+import { verifyToken, isSessionActive } from './middleware/auth.js';
+
+/** Subprotocol the dashboard offers; the access token travels as a second one. */
+export const WS_PROTOCOL = 'cloudsentinel.v1';
+const TOKEN_PREFIX = 'bearer.';
+
+/**
+ * Reads the access token from the Sec-WebSocket-Protocol header. Browsers
+ * cannot set an Authorization header on a WebSocket, and a ?token= query
+ * string would end up in proxy and access logs.
+ */
+function tokenFromRequest(request) {
+  const offered = String(request.headers['sec-websocket-protocol'] ?? '')
+    .split(',')
+    .map((p) => p.trim());
+  const entry = offered.find((p) => p.startsWith(TOKEN_PREFIX));
+  return entry ? entry.slice(TOKEN_PREFIX.length) : null;
+}
+
+function reject(socket, status, reason) {
+  socket.write(`HTTP/1.1 ${status} ${reason}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
+  socket.destroy();
+}
 
 export function initWebSocket(httpServer, container) {
-  const wss = new WebSocketServer({ noServer: true });
+  const wss = new WebSocketServer({
+    noServer: true,
+    // Answer with the plain protocol name, never echo the token back.
+    handleProtocols: (protocols) => (protocols.has(WS_PROTOCOL) ? WS_PROTOCOL : false),
+  });
 
+  // The event stream carries threat details and session activity, so it needs
+  // the same signed-in, live session as the REST API. Previously any client
+  // that could reach the port was accepted.
   httpServer.on('upgrade', (request, socket, head) => {
+    const { pathname } = new URL(request.url ?? '/', 'http://localhost');
+    if (pathname !== '/ws') return reject(socket, 404, 'Not Found');
+
+    const token = tokenFromRequest(request);
+    let user;
+    try {
+      if (!token) throw new Error('missing token');
+      user = verifyToken(token);
+    } catch {
+      logger.warn('[WebSocket] Rejected connection without a valid access token');
+      return reject(socket, 401, 'Unauthorized');
+    }
+    if (!isSessionActive(user.sid)) {
+      logger.warn('[WebSocket] Rejected connection for an ended session');
+      return reject(socket, 401, 'Unauthorized');
+    }
+
     wss.handleUpgrade(request, socket, head, (ws) => {
+      ws.user = user;
       wss.emit('connection', ws, request);
     });
   });
@@ -15,15 +63,15 @@ export function initWebSocket(httpServer, container) {
 
   wss.on('connection', (ws) => {
     clients.add(ws);
-    logger.info(`[WebSocket] Client connected (Active: ${clients.size})`);
+    logger.info(`[WebSocket] ${ws.user.username} connected (Active: ${clients.size})`);
 
-    // Initial system status push
+    // The recipient address itself is not sent; the dashboard only needs to
+    // know whether alerts have somewhere to go.
     ws.send(JSON.stringify({
       type: 'SYSTEM_INFO',
       payload: {
         message: 'Connected to the CloudSentinel event stream.',
         adminEmailConfigured: !!container.emailService.getAdminEmail(),
-        recipientEmail: container.emailService.getAdminEmail()
       },
       timestamp: new Date().toISOString()
     }));
@@ -42,6 +90,13 @@ export function initWebSocket(httpServer, container) {
   const broadcast = (data) => {
     const serialized = JSON.stringify(data);
     clients.forEach((client) => {
+      // A session revoked or logged out after connecting stops receiving
+      // events; its socket is closed with 4401 so the dashboard re-authenticates.
+      if (!isSessionActive(client.user.sid)) {
+        clients.delete(client);
+        client.close(4401, 'Session ended');
+        return;
+      }
       if (client.readyState === 1) { // OPEN
         client.send(serialized);
       }
