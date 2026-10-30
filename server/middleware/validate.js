@@ -50,5 +50,9 @@ export const emailConfigSchema = z.object({
 
 export const policySimulateSchema = z.object({
   policyId: z.string().min(1),
-  parameters: z.record(z.any()).optional().default({}),
+  parameters: z.object({
+    // Trust scores run 0–100; anything else (NaN, negatives) would make every
+    // session pass or fail regardless of its score.
+    minTrustScore: z.number().min(0).max(100).optional(),
+  }).optional().default({}),
 });
