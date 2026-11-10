@@ -68,5 +68,10 @@ describe('PqcEngine', () => {
       expect(keygenLine.text).toContain(`${result.kem.sizesBytes.publicKey} B`);
       expect(keygenLine.text).toContain(`${result.kem.timingsMs.keygen} ms`);
     });
+
+    it('counts the signed message in UTF-8 bytes, not characters', () => {
+      const result = engine.runHandshake('é');
+      expect(result.transcript.some((l) => l.text.includes('over 2-byte message'))).toBe(true);
+    });
   });
 });

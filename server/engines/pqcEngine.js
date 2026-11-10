@@ -135,6 +135,7 @@ export class PqcEngine {
     return {
       algorithm: ALGORITHMS['ML-DSA-65'],
       message,
+      messageBytes: messageBytes.length,
       signatureValid,
       tamperedRejected,
       sizesBytes: {
@@ -177,7 +178,7 @@ export class PqcEngine {
       {
         level: signature.signatureValid ? 'success' : 'error',
         text: signature.signatureValid
-          ? `Signature verified over ${signature.message.length}-byte message (${signature.timingsMs.verify} ms)`
+          ? `Signature verified over ${signature.messageBytes}-byte message (${signature.timingsMs.verify} ms)`
           : 'Signature verification FAILED',
       },
       {

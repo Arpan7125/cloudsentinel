@@ -62,6 +62,24 @@ describe('Live data paths', () => {
     expect(audit.body.data.items[0].actor).toBe('admin');
   });
 
+  it('rejects a simulation threshold outside the 0–100 trust range', async () => {
+    const token = (await login()).body.data.token;
+    const auth = { Authorization: `Bearer ${token}` };
+    const policy = await request(app).post('/api/v1/policies').set(auth)
+      .send({ name: 'Threshold check', description: 'x', type: 'identity' });
+    const policyId = policy.body.data.id;
+
+    for (const minTrustScore of ['abc', -5, 101, null]) {
+      const res = await request(app).post('/api/v1/policies/simulate').set(auth)
+        .send({ policyId, parameters: { minTrustScore } });
+      expect(res.status).toBe(400);
+    }
+    const ok = await request(app).post('/api/v1/policies/simulate').set(auth)
+      .send({ policyId, parameters: { minTrustScore: 50 } });
+    expect(ok.status).toBe(200);
+    expect(ok.body.data.minTrustScore).toBe(50);
+  });
+
   it('creates records that the read endpoints then return', async () => {
     const token = (await login()).body.data.token;
     const auth = { Authorization: `Bearer ${token}` };
