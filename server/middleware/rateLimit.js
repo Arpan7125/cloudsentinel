@@ -16,10 +16,14 @@ export const generalLimiter = rateLimit({
   handler: rateLimitHandler,
 });
 
-/** Strict limiter for login endpoint: 10 req/min per IP (brute-force protection) */
+/**
+ * Strict limiter for sign-in and second-factor checks: 10 req/min per IP
+ * (brute-force protection). LOGIN_RATE_LIMIT overrides the number; the test
+ * suite raises it so a test can sign in more than ten times.
+ */
 export const loginLimiter = rateLimit({
   windowMs: 60_000,
-  max: 10,
+  max: () => Number(process.env.LOGIN_RATE_LIMIT) || 10,
   standardHeaders: true,
   legacyHeaders: false,
   handler: rateLimitHandler,

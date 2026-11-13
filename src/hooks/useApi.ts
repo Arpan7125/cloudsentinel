@@ -23,6 +23,7 @@ import type {
   PolicyCreateRequest,
   MfaStatus,
   MfaSetupResponse,
+  MfaRecoveryCodesResponse,
   GoogleLinkStatus,
 } from '@/types/api';
 import type { ComplianceControl, ComplianceFrameworkSummary, ZtaPolicy } from '@/types/security';
@@ -288,15 +289,34 @@ export function useBeginMfaSetup() {
 export function useConfirmMfa(action: 'enable' | 'disable') {
   const queryClient = useQueryClient();
   return useMutation({
+    // Enabling also returns the new recovery codes; disabling returns the status only.
     mutationFn: async (code: string) =>
-      apiClient<MfaStatus>(`/auth/mfa/${action}`, { method: 'POST', body: JSON.stringify({ code }) }),
-    onSuccess: (status) => {
+      apiClient<MfaStatus & { recoveryCodes?: string[] }>(`/auth/mfa/${action}`, { method: 'POST', body: JSON.stringify({ code }) }),
+    onSuccess: (data) => {
+      const status: MfaStatus = { enabled: data.enabled, method: data.method, recoveryCodesRemaining: data.recoveryCodesRemaining };
       queryClient.setQueryData(['mfa'], status);
       toast.success(
         status.enabled
           ? 'Two-factor authentication is on. It applies from your next sign-in.'
           : 'Two-factor authentication is off.'
       );
+    },
+    onError: (error: Error) => {
+      toast.error(error.message);
+    },
+  });
+}
+
+/** Replaces all recovery codes; needs a current authenticator code or one recovery code. */
+export function useRegenerateRecoveryCodes() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (code: string) =>
+      apiClient<MfaRecoveryCodesResponse>('/auth/mfa/recovery-codes', { method: 'POST', body: JSON.stringify({ code }) }),
+    onSuccess: (data) => {
+      const status: MfaStatus = { enabled: data.enabled, method: data.method, recoveryCodesRemaining: data.recoveryCodesRemaining };
+      queryClient.setQueryData(['mfa'], status);
+      toast.success('New recovery codes generated. The old ones no longer work.');
     },
     onError: (error: Error) => {
       toast.error(error.message);

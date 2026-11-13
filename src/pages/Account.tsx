@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import { useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import { KeyRound, ShieldCheck, ShieldOff, Copy, LockKeyhole, Link2, Unlink } from 'lucide-react';
+import { KeyRound, ShieldCheck, ShieldOff, Copy, LockKeyhole, Link2, Unlink, LifeBuoy, RefreshCw, Download } from 'lucide-react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -15,7 +15,7 @@ import { cn } from '@/lib/utils';
 import { pageVariants } from '@/lib/motion';
 import {
   useMfaStatus, useBeginMfaSetup, useConfirmMfa, useChangePassword,
-  useGoogleLink, useStartGoogleLink, useUnlinkGoogle,
+  useGoogleLink, useStartGoogleLink, useUnlinkGoogle, useRegenerateRecoveryCodes,
 } from '@/hooks/useApi';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
 
@@ -32,7 +32,10 @@ export default function Account() {
   const setup = useBeginMfaSetup();
   const enable = useConfirmMfa('enable');
   const disable = useConfirmMfa('disable');
+  const regenerate = useRegenerateRecoveryCodes();
   const [code, setCode] = useState('');
+  // Recovery codes just issued; shown until the user says they have saved them.
+  const [freshCodes, setFreshCodes] = useState<string[] | null>(null);
 
   const copy = async (text: string, what: string) => {
     try {
@@ -59,6 +62,22 @@ export default function Account() {
     </Field>
   );
 
+  // Where a recovery code is also accepted (turning MFA off, new recovery codes).
+  const codeOk = isSecondFactorCode(code);
+  const secondFactorInput = (id: string) => (
+    <Field id={id} label="Code from your authenticator, or a recovery code">
+      <input
+        id={id}
+        autoComplete="one-time-code"
+        maxLength={11}
+        required
+        value={code}
+        onChange={(e) => setCode(e.target.value.replace(/[^0-9A-Za-z-]/g, '').toUpperCase())}
+        className={cn(fieldClass, 'w-48 font-mono tracking-[0.2em]')}
+      />
+    </Field>
+  );
+
   return (
     <motion.div variants={pageVariants(reduced)} initial="initial" animate="animate" className="space-y-6">
       <PageHeader title="Account security" subtitle={user ? `Signed in as ${user.username} (${user.role})` : undefined} />
@@ -81,24 +100,48 @@ export default function Account() {
       >
         {isLoading ? (
           <Skeleton className="h-24" />
+        ) : freshCodes ? (
+          <RecoveryCodesPanel codes={freshCodes} username={user?.username} onDone={() => setFreshCodes(null)} />
         ) : mfa?.enabled ? (
-          <form
-            className="space-y-4"
-            onSubmit={(e) => {
-              e.preventDefault();
-              disable.mutate(code, { onSuccess: () => setCode('') });
-            }}
-          >
+          <form className="space-y-4" onSubmit={(e) => e.preventDefault()}>
             <p className="flex items-start gap-2 text-xs leading-relaxed text-foreground-muted">
               <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-success" aria-hidden="true" />
               Every sign-in to this account requires a code from your authenticator. Sessions opened that way are
               recorded with MFA verified, and the Zero-Trust engine applies no MFA penalty to their identity score.
             </p>
-            {codeInput('mfa-disable-code')}
-            <Button type="submit" variant="outline" disabled={disable.isPending || code.length !== 6} className="gap-1.5">
-              <ShieldOff className="h-3.5 w-3.5" aria-hidden="true" />
-              Turn off two-factor authentication
-            </Button>
+            <p className={cn(
+              'flex items-start gap-2 text-xs leading-relaxed',
+              mfa.recoveryCodesRemaining <= 2 ? 'text-danger' : 'text-foreground-muted'
+            )}>
+              <LifeBuoy className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              {mfa.recoveryCodesRemaining === 0
+                ? 'You have no recovery codes. If you lose your phone you will be locked out, so generate a set now.'
+                : `${mfa.recoveryCodesRemaining} unused recovery code${mfa.recoveryCodesRemaining === 1 ? '' : 's'} left. Each signs you in once if you lose your phone.`}
+            </p>
+            {secondFactorInput('mfa-manage-code')}
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                disabled={regenerate.isPending || !codeOk}
+                className="gap-1.5"
+                onClick={() => regenerate.mutate(code, {
+                  onSuccess: (data) => { setCode(''); setFreshCodes(data.recoveryCodes); },
+                })}
+              >
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                {regenerate.isPending ? 'Generating…' : 'Generate new recovery codes'}
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={disable.isPending || !codeOk}
+                className="gap-1.5"
+                onClick={() => disable.mutate(code, { onSuccess: () => setCode('') })}
+              >
+                <ShieldOff className="h-3.5 w-3.5" aria-hidden="true" />
+                Turn off two-factor authentication
+              </Button>
+            </div>
           </form>
         ) : !setup.data ? (
           <div className="space-y-4">
@@ -117,9 +160,10 @@ export default function Account() {
             onSubmit={(e) => {
               e.preventDefault();
               enable.mutate(code, {
-                onSuccess: () => {
+                onSuccess: (data) => {
                   setCode('');
                   setup.reset();
+                  if (data.recoveryCodes) setFreshCodes(data.recoveryCodes);
                 },
               });
             }}
@@ -162,6 +206,68 @@ export default function Account() {
         )}
       </SectionCard>
     </motion.div>
+  );
+}
+
+/** A six-digit authenticator code, or a recovery code like K7QM2-XR4TD. */
+function isSecondFactorCode(code: string) {
+  return /^(\d{6}|[0-9A-Z]{5}-?[0-9A-Z]{5})$/.test(code);
+}
+
+/**
+ * Newly issued recovery codes. They exist in plain text only in this response,
+ * so the panel stays until the user confirms they have stored them.
+ */
+function RecoveryCodesPanel({ codes, username, onDone }: { codes: string[]; username?: string; onDone: () => void }) {
+  const text = [
+    `CloudSentinel recovery codes${username ? ` for ${username}` : ''}`,
+    `Generated ${new Date().toISOString().slice(0, 10)}. Each code works once.`,
+    '',
+    ...codes,
+  ].join('\n');
+
+  const copyAll = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast.success('Recovery codes copied.');
+    } catch {
+      toast.error('Could not copy. Select the codes and copy them manually.');
+    }
+  };
+
+  const download = () => {
+    const url = URL.createObjectURL(new Blob([`${text}\n`], { type: 'text/plain' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'cloudsentinel-recovery-codes.txt';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <div className="space-y-4">
+      <p className="flex items-start gap-2 text-xs leading-relaxed text-foreground-muted">
+        <LifeBuoy className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
+        Save these recovery codes somewhere other than your phone, such as a password manager or on paper. If you
+        lose your phone, each code signs you in once in place of an authenticator code. They will not be shown again.
+      </p>
+      <ol className="grid max-w-md grid-cols-2 gap-2 rounded-md border border-border bg-surface-sunken p-4 font-mono text-sm tracking-wider text-foreground">
+        {codes.map((c) => <li key={c}>{c}</li>)}
+      </ol>
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" variant="outline" size="sm" className="gap-1" onClick={copyAll}>
+          <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+          Copy all
+        </Button>
+        <Button type="button" variant="outline" size="sm" className="gap-1" onClick={download}>
+          <Download className="h-3.5 w-3.5" aria-hidden="true" />
+          Download .txt
+        </Button>
+        <Button type="button" size="sm" onClick={onDone}>
+          I have saved them
+        </Button>
+      </div>
+    </div>
   );
 }
 

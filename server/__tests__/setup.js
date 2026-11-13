@@ -21,3 +21,6 @@ process.env.ADMIN_PASSWORD = randomBytes(18).toString('base64url');
 // Token signing has no built-in fallback secret, so the suite supplies its own.
 process.env.JWT_SECRET = randomBytes(32).toString('base64url');
 process.env.JWT_REFRESH_SECRET = randomBytes(32).toString('base64url');
+
+// Tests sign in many times a minute from one address.
+process.env.LOGIN_RATE_LIMIT = '1000';

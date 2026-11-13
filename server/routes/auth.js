@@ -3,7 +3,7 @@ import bcrypt from 'bcryptjs';
 import { ApiResponse } from '../middleware/responseEnvelope.js';
 import jwt from 'jsonwebtoken';
 import {
-  validate, loginSchema, mfaCodeSchema, passwordChangeSchema, googleStartSchema, googleCompleteSchema,
+  validate, loginSchema, mfaCodeSchema, mfaSecondFactorSchema, passwordChangeSchema, googleStartSchema, googleCompleteSchema,
 } from '../middleware/validate.js';
 import { loginLimiter, generalLimiter } from '../middleware/rateLimit.js';
 import {
@@ -57,7 +57,7 @@ export function createAuthRoutes(auditService, sessionService, mfaService, accou
       ));
       return { ok: false };
     }
-    if (!mfaService.verifyLogin(user, code)) {
+    if (!mfaService.verifyLogin(user, code, { actor: user.username, ipAddress: req.ip, requestId: req.id })) {
       auditService.log({
         actor: user.username,
         action: 'AUTH_LOGIN_FAILURE',
@@ -67,7 +67,7 @@ export function createAuthRoutes(auditService, sessionService, mfaService, accou
         meta: { reason: 'Invalid or reused MFA code' }
       });
       res.status(401).json(ApiResponse.error(
-        'That code is not valid. Wait for a new code and try again.', 'ERR_MFA_INVALID', 401
+        'That code is not valid or has already been used. Try the next code from your app, or a recovery code.', 'ERR_MFA_INVALID', 401
       ));
       return { ok: false };
     }
@@ -199,21 +199,35 @@ export function createAuthRoutes(auditService, sessionService, mfaService, accou
 
   router.post('/mfa/enable', requireAuth, loginLimiter, validate(mfaCodeSchema), (req, res, next) => {
     try {
-      if (!mfaService.enable(req.user.id, req.body.code, req.audit)) {
+      const recoveryCodes = mfaService.enable(req.user.id, req.body.code, req.audit);
+      if (!recoveryCodes) {
         return res.status(400).json(ApiResponse.error('That code is not valid. Check the time on your phone and try again.', 'ERR_MFA_INVALID', 400));
       }
-      res.json(ApiResponse.success({ enabled: true, method: 'TOTP' }));
+      res.json(ApiResponse.success({ ...mfaService.status(req.user.id), recoveryCodes }));
     } catch (err) {
       next(err);
     }
   });
 
-  router.post('/mfa/disable', requireAuth, loginLimiter, validate(mfaCodeSchema), (req, res, next) => {
+  /** Replaces the recovery codes. Needs a current code or one recovery code. */
+  router.post('/mfa/recovery-codes', requireAuth, loginLimiter, validate(mfaSecondFactorSchema), (req, res, next) => {
+    try {
+      const recoveryCodes = mfaService.regenerateRecoveryCodes(req.user.id, req.body.code, req.audit);
+      if (!recoveryCodes) {
+        return res.status(400).json(ApiResponse.error('That code is not valid.', 'ERR_MFA_INVALID', 400));
+      }
+      res.json(ApiResponse.success({ ...mfaService.status(req.user.id), recoveryCodes }));
+    } catch (err) {
+      next(err);
+    }
+  });
+
+  router.post('/mfa/disable', requireAuth, loginLimiter, validate(mfaSecondFactorSchema), (req, res, next) => {
     try {
       if (!mfaService.disable(req.user.id, req.body.code, req.audit)) {
         return res.status(400).json(ApiResponse.error('That code is not valid.', 'ERR_MFA_INVALID', 400));
       }
-      res.json(ApiResponse.success({ enabled: false, method: null }));
+      res.json(ApiResponse.success(mfaService.status(req.user.id)));
     } catch (err) {
       next(err);
     }
