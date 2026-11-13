@@ -312,6 +312,10 @@ const COLUMN_MIGRATIONS = [
   ['trust_sessions', 'posture_source', 'TEXT'],
   ['trust_sessions', 'posture_hostname', 'TEXT'],
   ['trust_sessions', 'posture_reported_at', 'TEXT'],
+  // Google account linked for "Sign in with Google": the OpenID subject id is
+  // what sign-in matches; the email is kept only to show which account it is.
+  ['users', 'google_sub', 'TEXT'],
+  ['users', 'google_email', 'TEXT'],
 ];
 
 function migrate(dbInstance) {
@@ -325,6 +329,9 @@ function migrate(dbInstance) {
       changed = true;
     }
   }
+  // One Google account can be linked to at most one user. SQLite allows many
+  // NULLs in a unique index, so unlinked users are unaffected.
+  dbInstance.run('CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google_sub ON users(google_sub)');
   if (changed) saveDb(dbInstance);
 }
 

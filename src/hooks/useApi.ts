@@ -23,6 +23,7 @@ import type {
   PolicyCreateRequest,
   MfaStatus,
   MfaSetupResponse,
+  GoogleLinkStatus,
 } from '@/types/api';
 import type { ComplianceControl, ComplianceFrameworkSummary, ZtaPolicy } from '@/types/security';
 
@@ -195,6 +196,15 @@ export function useMfaStatus() {
   });
 }
 
+/** Whether the signed-in account is linked to a Google account. */
+export function useGoogleLink() {
+  return useQuery({
+    queryKey: ['google-link'],
+    queryFn: () => apiClient<GoogleLinkStatus>('/auth/google'),
+    staleTime: 60 * 1000,
+  });
+}
+
 /** Whether the device posture agent can report to this server. */
 export function useDevicePostureStatus() {
   return useQuery({
@@ -231,6 +241,34 @@ export function useChangePassword() {
           ? `Password changed. ${data.otherSessionsEnded} other session${data.otherSessionsEnded === 1 ? ' was' : 's were'} signed out.`
           : 'Password changed.'
       );
+    },
+    onError: (error: Error) => {
+      toast.error(error.message);
+    },
+  });
+}
+
+/** Sends the browser to Google to link the signed-in account; Google returns it to /account. */
+export function useStartGoogleLink() {
+  return useMutation({
+    mutationFn: async () =>
+      apiClient<{ url: string }>('/auth/google/start', { method: 'POST', body: JSON.stringify({ mode: 'link' }) }),
+    onSuccess: ({ url }) => {
+      window.location.assign(url);
+    },
+    onError: (error: Error) => {
+      toast.error(error.message);
+    },
+  });
+}
+
+export function useUnlinkGoogle() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async () => apiClient<GoogleLinkStatus>('/auth/google', { method: 'DELETE' }),
+    onSuccess: (status) => {
+      queryClient.setQueryData(['google-link'], status);
+      toast.success('Google account unlinked. Sign in with your password from now on.');
     },
     onError: (error: Error) => {
       toast.error(error.message);

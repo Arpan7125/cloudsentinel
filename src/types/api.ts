@@ -63,6 +63,13 @@ export interface MfaStatus {
   method: 'TOTP' | null;
 }
 
+/** The signed-in user's "Sign in with Google" link. */
+export interface GoogleLinkStatus {
+  configured: boolean;
+  linked: boolean;
+  email: string | null;
+}
+
 export interface MfaSetupResponse {
   secret: string;
   otpauthUri: string;

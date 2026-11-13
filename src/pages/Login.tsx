@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Shield, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { Button } from '@/components/ui/button';
@@ -7,6 +7,15 @@ import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { pageVariants } from '@/lib/motion';
 import { BASE_URL } from '@/lib/api-client';
+
+/** Messages for the server's redirect back from Google, keyed by its ?google= value. */
+const GOOGLE_ERRORS: Record<string, string> = {
+  not_linked: 'That Google account is not linked to a CloudSentinel user. Sign in with your password, then link it from Account security.',
+  cancelled: 'Google sign-in was cancelled.',
+  email_unverified: 'That Google account has no verified email address.',
+  expired: 'The Google sign-in took too long. Try again.',
+  failed: 'Google sign-in did not complete. Try again.',
+};
 
 export default function Login() {
   const reduced = useReducedMotion() ?? false;
@@ -18,22 +27,35 @@ export default function Login() {
   const [code, setCode] = useState('');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  // Whether the server offers "Sign in with Google".
+  const [googleConfigured, setGoogleConfigured] = useState(false);
+  // Set after Google has verified the user and the server is waiting for the
+  // sign-in to be completed (with a TOTP code, if the account has one).
+  const [googlePending, setGooglePending] = useState(false);
 
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!username.trim() || !password.trim()) {
-      toast.error('Enter both a username and a password.');
-      return;
-    }
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`${BASE_URL}/api/v1/auth/google/config`)
+      .then((r) => r.json())
+      .then((env) => { if (!cancelled) setGoogleConfigured(Boolean(env.data?.configured)); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
 
+  /**
+   * Posts a sign-in request and handles the outcomes shared by the password
+   * and Google paths: a TOTP prompt, an error, or the token to store.
+   */
+  const submit = useCallback(async (path: string, body: Record<string, string>) => {
     setLoading(true);
     try {
       // credentials: 'include' lets the browser store the refresh-token cookie.
-      const response = await fetch(`${BASE_URL}/api/v1/auth/login`, {
+      const response = await fetch(`${BASE_URL}${path}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({ username, password, ...(needsCode ? { code } : {}) }),
+        body: JSON.stringify(body),
       });
 
       const envelope = await response.json();
@@ -65,6 +87,55 @@ export default function Login() {
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Login failed. Please try again.');
     } finally {
+      setLoading(false);
+    }
+  }, [navigate]);
+
+  // The server redirects back here from Google with ?google=<result>.
+  const googleResult = params.get('google');
+  // React's development double-run of effects must not complete the sign-in twice.
+  const handledGoogle = useRef(false);
+  useEffect(() => {
+    if (!googleResult || handledGoogle.current) return;
+    handledGoogle.current = true;
+    setParams((p) => { p.delete('google'); return p; }, { replace: true });
+    if (googleResult === 'continue') {
+      setGooglePending(true);
+      submit('/api/v1/auth/google/complete', {});
+      return;
+    }
+    toast.error(GOOGLE_ERRORS[googleResult] ?? GOOGLE_ERRORS.failed);
+  }, [googleResult, setParams, submit]);
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (googlePending) {
+      await submit('/api/v1/auth/google/complete', { code });
+      return;
+    }
+    if (!username.trim() || !password.trim()) {
+      toast.error('Enter both a username and a password.');
+      return;
+    }
+    await submit('/api/v1/auth/login', { username, password, ...(needsCode ? { code } : {}) });
+  };
+
+  const startGoogle = async () => {
+    setLoading(true);
+    try {
+      const response = await fetch(`${BASE_URL}/api/v1/auth/google/start`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ mode: 'login' }),
+      });
+      const envelope = await response.json();
+      if (!response.ok || !envelope.data?.url) {
+        throw new Error(envelope.error?.message ?? 'Could not start Google sign-in.');
+      }
+      window.location.assign(envelope.data.url);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not start Google sign-in.');
       setLoading(false);
     }
   };
@@ -105,6 +176,9 @@ export default function Login() {
 
         <div className="surface-card p-7 shadow-raised">
           <form onSubmit={handleLogin} className="space-y-5">
+            {googlePending ? (
+              <p className="text-sm text-foreground-muted">Google verified your account. Finishing sign-in…</p>
+            ) : (<>
             <div className="space-y-1.5">
               <label htmlFor="login-username" className="metric-label block">Username</label>
               <input
@@ -146,6 +220,7 @@ export default function Login() {
                 </button>
               </div>
             </div>
+            </>)}
 
             {needsCode && (
               <div className="space-y-1.5">
@@ -173,6 +248,20 @@ export default function Login() {
             </Button>
           </form>
 
+          {googleConfigured && !googlePending && (
+            <>
+              <div className="my-5 flex items-center gap-3 text-xs text-foreground-subtle" aria-hidden="true">
+                <span className="h-px flex-1 bg-border" />
+                or
+                <span className="h-px flex-1 bg-border" />
+              </div>
+              <Button type="button" variant="outline" className="w-full gap-2" onClick={startGoogle} disabled={loading}>
+                <GoogleMark />
+                Sign in with Google
+              </Button>
+            </>
+          )}
+
           <p className="mt-6 border-t border-border pt-4 text-center text-xs leading-relaxed text-foreground-subtle">
             The initial account is created from <code className="font-mono">ADMIN_PASSWORD</code> on
             first run. All actions are recorded in the audit trail.
@@ -180,5 +269,17 @@ export default function Login() {
         </div>
       </motion.div>
     </div>
+  );
+}
+
+/** The Google "G", as Google's sign-in branding guidelines ask for on this button. */
+function GoogleMark() {
+  return (
+    <svg className="h-4 w-4" viewBox="0 0 48 48" aria-hidden="true">
+      <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
+      <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
+      <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z" />
+      <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
+    </svg>
   );
 }

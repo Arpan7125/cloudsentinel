@@ -46,7 +46,7 @@ export function createApp(container) {
   app.use('/api/v1', createHealthRoutes());
 
   // Domain API Routes
-  app.use('/api/v1/auth', createAuthRoutes(container.services.audit, container.services.sessions, container.services.mfa, container.services.account));
+  app.use('/api/v1/auth', createAuthRoutes(container.services.audit, container.services.sessions, container.services.mfa, container.services.account, container.services.google));
   app.use('/api/v1/overview', createOverviewRoutes(container.services.overview));
   app.use('/api/v1/threats', createThreatRoutes(container.services.threats));
   app.use('/api/v1/sessions', createSessionRoutes(container.services.sessions));
