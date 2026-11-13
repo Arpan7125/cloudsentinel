@@ -194,4 +194,24 @@ describe('Security fixes', () => {
         .send({ ...body, framework: 'soc2' })).status).toBe(201);
     });
   });
+  describe('Endpoint access found open in the November 2026 review', () => {
+    it('lets only Admins and Analysts run the PQC handshake', async () => {
+      const viewer = (await login('viewer', 'viewer-test-passphrase')).body.data.token;
+      const res = await request(app).post('/api/v1/pqc/handshake')
+        .set('Authorization', `Bearer ${viewer}`).send({ message: 'hi' });
+      expect(res.status).toBe(403);
+
+      const admin = (await login()).body.data.token;
+      const ok = await request(app).post('/api/v1/pqc/handshake')
+        .set('Authorization', `Bearer ${admin}`).send({ message: 'hi' });
+      expect(ok.status).toBe(200);
+      expect(ok.headers['ratelimit-limit'] ?? ok.headers['ratelimit-policy']).toBeTruthy();
+    });
+
+    it('requires sign-in to read the device posture integration status', async () => {
+      expect((await request(app).get('/api/v1/device-posture/status')).status).toBe(401);
+      const admin = (await login()).body.data.token;
+      expect((await request(app).get('/api/v1/device-posture/status').set('Authorization', `Bearer ${admin}`)).status).toBe(200);
+    });
+  });
 });

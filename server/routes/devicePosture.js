@@ -4,6 +4,7 @@ import { createHash, timingSafeEqual } from 'crypto';
 import { ApiResponse } from '../middleware/responseEnvelope.js';
 import { getIntegrationStatus } from '../config/integrations.js';
 import { logger } from '../middleware/logger.js';
+import { requireAuth } from '../middleware/auth.js';
 
 /**
  * Device posture reports from an endpoint agent.
@@ -35,7 +36,8 @@ function tokenMatches(provided, expected) {
 export function createDevicePostureRoutes(sessionService) {
   const router = Router();
 
-  router.get('/status', (req, res) => {
+  // Signed-in users only: it says which integrations are set up.
+  router.get('/status', requireAuth, (req, res) => {
     const { devicePosture } = getIntegrationStatus();
     res.json(ApiResponse.success({
       configured: devicePosture.configured,
