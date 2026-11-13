@@ -23,11 +23,17 @@ export function validate(schema) {
 }
 
 // Common schemas
+/** A six-digit TOTP code, or a recovery code such as "K7QM2-XR4TD" (case and dash optional). */
+const secondFactorCode = z.string().trim().regex(
+  /^(\d{6}|[A-Za-z0-9]{5}[\s-]?[A-Za-z0-9]{5})$/,
+  'Enter the 6-digit code from your authenticator app, or a recovery code'
+);
+
 export const loginSchema = z.object({
   username: z.string().min(1, 'Username is required'),
   password: z.string().min(1, 'Password is required'),
-  // Six-digit TOTP code; required only for accounts with MFA enabled.
-  code: z.string().regex(/^\d{6}$/, 'Code must be 6 digits').optional(),
+  // Six-digit TOTP code or a recovery code; required only for accounts with MFA enabled.
+  code: secondFactorCode.optional(),
 });
 
 export const passwordChangeSchema = z.object({
@@ -44,12 +50,17 @@ export const mfaCodeSchema = z.object({
   code: z.string().regex(/^\d{6}$/, 'Code must be 6 digits'),
 });
 
+/** Turning MFA off or replacing recovery codes: a current code or a recovery code. */
+export const mfaSecondFactorSchema = z.object({
+  code: secondFactorCode,
+});
+
 export const googleStartSchema = z.object({
   mode: z.enum(['login', 'link']),
 });
 
 export const googleCompleteSchema = z.object({
-  code: z.string().regex(/^\d{6}$/, 'Code must be 6 digits').optional(),
+  code: secondFactorCode.optional(),
 });
 
 export const emailConfigSchema = z.object({

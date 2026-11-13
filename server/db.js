@@ -329,6 +329,16 @@ function migrate(dbInstance) {
       changed = true;
     }
   }
+  // One-time 2FA recovery codes, stored as keyed hashes (see lib/totp.js).
+  // Created here rather than in SCHEMA_SQL so existing databases get it too.
+  dbInstance.run(`CREATE TABLE IF NOT EXISTS mfa_recovery_codes (
+    id         TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(8)))),
+    user_id    TEXT NOT NULL REFERENCES users(id),
+    code_hash  TEXT NOT NULL,
+    used_at    TEXT,
+    created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+  )`);
+  dbInstance.run('CREATE UNIQUE INDEX IF NOT EXISTS idx_mfa_recovery_hash ON mfa_recovery_codes(user_id, code_hash)');
   // One Google account can be linked to at most one user. SQLite allows many
   // NULLs in a unique index, so unlinked users are unaffected.
   dbInstance.run('CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google_sub ON users(google_sub)');

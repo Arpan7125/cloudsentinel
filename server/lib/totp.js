@@ -126,3 +126,37 @@ export function openSecret(sealed) {
   decipher.setAuthTag(Buffer.from(tag, 'base64'));
   return Buffer.concat([decipher.update(Buffer.from(data, 'base64')), decipher.final()]).toString('utf8');
 }
+
+// ---- Recovery codes ----
+
+/** No 0/O, 1/I/L: codes are read off paper and typed by hand. */
+const RECOVERY_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+export const RECOVERY_CODE_COUNT = 10;
+
+/** A one-time recovery code like "K7QM2-XR4TD" (10 characters, about 49 bits). */
+export function generateRecoveryCode() {
+  const bytes = randomBytes(10);
+  let out = '';
+  for (let i = 0; i < 10; i++) {
+    // Redraw bytes >= 248 (31 x 8) so every character is equally likely.
+    let b = bytes[i];
+    while (b >= 248) b = randomBytes(1)[0];
+    out += RECOVERY_ALPHABET[b % RECOVERY_ALPHABET.length];
+  }
+  return `${out.slice(0, 5)}-${out.slice(5)}`;
+}
+
+/** Canonical form for comparison: upper case, no spaces or dashes. */
+export function normalizeRecoveryCode(input) {
+  return String(input).toUpperCase().replace(/[\s-]/g, '');
+}
+
+/**
+ * Keyed hash of a recovery code. Keyed (like the TOTP secret's encryption) by
+ * JWT_SECRET, so the database file alone does not allow offline guessing.
+ */
+export function hashRecoveryCode(input) {
+  if (!process.env.JWT_SECRET) throw new Error('JWT_SECRET is not set');
+  const key = createHash('sha256').update(`cloudsentinel:recovery:${process.env.JWT_SECRET}`).digest();
+  return createHmac('sha256', key).update(normalizeRecoveryCode(input)).digest('hex');
+}

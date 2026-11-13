@@ -61,6 +61,13 @@ export interface TrustSession {
 export interface MfaStatus {
   enabled: boolean;
   method: 'TOTP' | null;
+  /** Unused one-time recovery codes left (0 when MFA is off). */
+  recoveryCodesRemaining: number;
+}
+
+/** Returned when MFA is turned on or recovery codes are replaced: the codes, shown once. */
+export interface MfaRecoveryCodesResponse extends MfaStatus {
+  recoveryCodes: string[];
 }
 
 /** The signed-in user's "Sign in with Google" link. */

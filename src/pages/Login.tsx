@@ -177,7 +177,11 @@ export default function Login() {
         <div className="surface-card p-7 shadow-raised">
           <form onSubmit={handleLogin} className="space-y-5">
             {googlePending ? (
-              <p className="text-sm text-foreground-muted">Google verified your account. Finishing sign-in…</p>
+              <p className="text-sm text-foreground-muted">
+                {needsCode
+                  ? 'Google verified your account. Enter your authenticator code to finish signing in.'
+                  : 'Google verified your account. Finishing sign-in…'}
+              </p>
             ) : (<>
             <div className="space-y-1.5">
               <label htmlFor="login-username" className="metric-label block">Username</label>
@@ -228,17 +232,18 @@ export default function Login() {
                 <input
                   id="login-code"
                   name="code"
-                  inputMode="numeric"
                   autoComplete="one-time-code"
-                  pattern="\d{6}"
-                  maxLength={6}
+                  maxLength={11}
                   required
                   autoFocus
                   value={code}
-                  onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
-                  className={cn(fieldClass, 'font-mono tracking-[0.4em]')}
+                  onChange={(e) => setCode(e.target.value.replace(/[^0-9A-Za-z-]/g, '').toUpperCase())}
+                  className={cn(fieldClass, 'font-mono tracking-[0.3em]')}
                   disabled={loading}
                 />
+                <p className="text-xs text-foreground-subtle">
+                  Lost your phone? Enter one of your recovery codes instead.
+                </p>
               </div>
             )}
 
