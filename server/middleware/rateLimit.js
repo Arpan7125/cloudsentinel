@@ -28,3 +28,15 @@ export const loginLimiter = rateLimit({
   legacyHeaders: false,
   handler: rateLimitHandler,
 });
+
+/**
+ * For endpoints that do real cryptographic work per request (the PQC
+ * handshake runs ML-KEM and ML-DSA): 20 req/min per IP.
+ */
+export const heavyLimiter = rateLimit({
+  windowMs: 60_000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: rateLimitHandler,
+});

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { ApiResponse } from '../middleware/responseEnvelope.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
+import { heavyLimiter } from '../middleware/rateLimit.js';
 
 const handshakeSchema = z.object({
   message: z.string().min(1).max(4096).optional(),
@@ -81,7 +82,9 @@ export function createPqcRoutes(pqcService) {
    * Executes real ML-KEM-768 encapsulation and ML-DSA-65 sign/verify,
    * returning measured sizes, timings, and verification outcomes.
    */
-  router.post('/handshake', validate(handshakeSchema), (req, res, next) => {
+  // Analysts and admins only, and rate limited: each run is real key
+  // generation, encapsulation and signing, and is written to the audit log.
+  router.post('/handshake', requireRole('Admin', 'Analyst'), heavyLimiter, validate(handshakeSchema), (req, res, next) => {
     try {
       const result = pqcService.runHandshake(req.body.message, req.audit);
       res.json(ApiResponse.success(result));
