@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
-import { KeyRound, ShieldCheck, ShieldOff, Copy, LockKeyhole } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
+import { KeyRound, ShieldCheck, ShieldOff, Copy, LockKeyhole, Link2, Unlink } from 'lucide-react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -11,7 +13,10 @@ import { Field } from '@/components/shared/FormControls';
 import { fieldClass } from '@/lib/formStyles';
 import { cn } from '@/lib/utils';
 import { pageVariants } from '@/lib/motion';
-import { useMfaStatus, useBeginMfaSetup, useConfirmMfa, useChangePassword } from '@/hooks/useApi';
+import {
+  useMfaStatus, useBeginMfaSetup, useConfirmMfa, useChangePassword,
+  useGoogleLink, useStartGoogleLink, useUnlinkGoogle,
+} from '@/hooks/useApi';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
 
 /**
@@ -59,6 +64,8 @@ export default function Account() {
       <PageHeader title="Account security" subtitle={user ? `Signed in as ${user.username} (${user.role})` : undefined} />
 
       <PasswordCard username={user?.username} />
+
+      <GoogleCard />
 
       <SectionCard
         title="Two-factor authentication"
@@ -155,6 +162,80 @@ export default function Account() {
         )}
       </SectionCard>
     </motion.div>
+  );
+}
+
+/** What the server's redirect back from Google means, keyed by its ?google= value. */
+const LINK_RESULTS: Record<string, { ok: boolean; message: string }> = {
+  linked: { ok: true, message: 'Google account linked. You can now sign in with Google.' },
+  cancelled: { ok: false, message: 'Linking was cancelled at Google.' },
+  already_linked: { ok: false, message: 'That Google account is already linked to another CloudSentinel user.' },
+  email_unverified: { ok: false, message: 'That Google account has no verified email address.' },
+  expired: { ok: false, message: 'The link request expired or your session ended. Try again.' },
+  failed: { ok: false, message: 'Google did not complete the link. Try again.' },
+};
+
+function GoogleCard() {
+  const { data, isLoading } = useGoogleLink();
+  const start = useStartGoogleLink();
+  const unlink = useUnlinkGoogle();
+  const queryClient = useQueryClient();
+  const [params, setParams] = useSearchParams();
+
+  // Report the outcome of a round trip to Google once, then drop the parameter.
+  const result = params.get('google');
+  useEffect(() => {
+    if (!result) return;
+    const outcome = LINK_RESULTS[result] ?? LINK_RESULTS.failed;
+    if (outcome.ok) toast.success(outcome.message);
+    else toast.error(outcome.message);
+    queryClient.invalidateQueries({ queryKey: ['google-link'] });
+    setParams((p) => { p.delete('google'); return p; }, { replace: true });
+  }, [result, setParams, queryClient]);
+
+  return (
+    <SectionCard
+      title="Google account"
+      description="Sign in with Google instead of your password. Two-factor authentication, if on, is still required."
+      actions={
+        data && (
+          <Badge variant={data.linked ? 'success' : 'secondary'} className="text-xs font-semibold">
+            {data.linked ? 'Linked' : 'Not linked'}
+          </Badge>
+        )
+      }
+      bodyClassName="space-y-4"
+    >
+      {isLoading ? (
+        <Skeleton className="h-16" />
+      ) : !data?.configured && !data?.linked ? (
+        <p className="text-xs leading-relaxed text-foreground-muted">
+          Sign in with Google is not configured on this server. Set <code className="font-mono">GOOGLE_CLIENT_ID</code> and{' '}
+          <code className="font-mono">GOOGLE_CLIENT_SECRET</code> in <code className="font-mono">.env</code> and restart the API.
+        </p>
+      ) : data?.linked ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="text-xs leading-relaxed text-foreground-muted">
+            Linked to <span className="font-medium text-foreground">{data.email ?? 'a Google account'}</span>.
+          </p>
+          <Button variant="outline" size="sm" onClick={() => unlink.mutate()} disabled={unlink.isPending} className="gap-1.5">
+            <Unlink className="h-3.5 w-3.5" aria-hidden="true" />
+            {unlink.isPending ? 'Unlinking…' : 'Unlink'}
+          </Button>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          <p className="text-xs leading-relaxed text-foreground-muted">
+            You will be sent to Google to choose an account. Only the account you link here can sign in to{' '}
+            this CloudSentinel user; Google never creates new users.
+          </p>
+          <Button onClick={() => start.mutate()} disabled={start.isPending} className="gap-1.5">
+            <Link2 className="h-3.5 w-3.5" aria-hidden="true" />
+            {start.isPending ? 'Opening Google…' : 'Link Google account'}
+          </Button>
+        </div>
+      )}
+    </SectionCard>
   );
 }
 

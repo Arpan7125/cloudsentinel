@@ -44,6 +44,14 @@ export const mfaCodeSchema = z.object({
   code: z.string().regex(/^\d{6}$/, 'Code must be 6 digits'),
 });
 
+export const googleStartSchema = z.object({
+  mode: z.enum(['login', 'link']),
+});
+
+export const googleCompleteSchema = z.object({
+  code: z.string().regex(/^\d{6}$/, 'Code must be 6 digits').optional(),
+});
+
 export const emailConfigSchema = z.object({
   email: z.string().email('Invalid email address'),
 });
