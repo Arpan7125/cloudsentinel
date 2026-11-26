@@ -34,7 +34,13 @@ export class ThreatRepository {
       threat.trustScore ?? null, threat.source ?? 'manual', threat.targetWorkload ?? null,
       JSON.stringify(threat.affectedResources ?? [])
     );
-    return this.findById(info.lastInsertRowid ? String(info.lastInsertRowid) : this._lastId());
+    // lastInsertRowid is SQLite's integer rowid, not the hex `id` column, so
+    // look the id up through it. (It used to read as 0 because every write
+    // re-exported the database, which reset it, so the fallback always ran.)
+    const id = info.lastInsertRowid
+      ? this.db.prepare('SELECT id FROM threats WHERE rowid = ?').get(info.lastInsertRowid)?.id
+      : undefined;
+    return this.findById(id ?? this._lastId());
   }
 
   /** Counts by severity for the active set — backs the real severity donut. */

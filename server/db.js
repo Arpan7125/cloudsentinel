@@ -3,14 +3,19 @@ import bcrypt from 'bcryptjs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import fs from 'fs';
+import { createDbSaver } from './lib/dbPersistence.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // CLOUDSENTINEL_DB_PATH lets the test suite run against a throwaway file.
 // Without it, tests would write login attempts and ingested threats into the
 // real database.
-const DB_PATH = process.env.CLOUDSENTINEL_DB_PATH
+export const DB_PATH = process.env.CLOUDSENTINEL_DB_PATH
   ? path.resolve(process.env.CLOUDSENTINEL_DB_PATH)
   : path.resolve(__dirname, '..', 'cloudsential.db');
+
+// Longest a write waits in memory before it reaches disk. Writes inside the
+// window share one save. A graceful shutdown flushes whatever is pending.
+const SAVE_DELAY_MS = Math.max(0, Number(process.env.CLOUDSENTINEL_DB_SAVE_DELAY_MS ?? 1000) || 0);
 
 const SCHEMA_SQL = `
 CREATE TABLE IF NOT EXISTS users (
@@ -233,15 +238,19 @@ async function bootstrapAdminUser(db) {
 }
 
 
-function saveDb(db) {
-  try {
-    const data = db.export();
-    const buffer = Buffer.from(data);
-    fs.writeFileSync(DB_PATH, buffer);
-    console.log('[DB] Database saved successfully.');
-  } catch (err) {
-    console.error('[DB] Failed to save database to disk:', err);
-  }
+let _saver = null;
+
+/** Marks the database changed; the saver writes it out within SAVE_DELAY_MS. */
+function saveDb() {
+  _saver?.schedule();
+}
+
+/**
+ * Writes any pending changes to disk now. Synchronous, so it is safe to call
+ * from an exit handler. Returns true if a save was made.
+ */
+export function flushDb() {
+  return _saver ? _saver.flush() : false;
 }
 
 // sql.js Database wrapper object to expose a consistent synchronous API similar to better-sqlite3
@@ -252,7 +261,7 @@ class SqlJsDatabaseWrapper {
 
   run(sql, params = []) {
     this.db.run(sql, params);
-    saveDb(this.db);
+    saveDb();
     return {
       lastInsertRowid: this.db.exec("SELECT last_insert_rowid()")[0]?.values[0][0] ?? 0,
       changes: this.db.exec("SELECT changes()")[0]?.values[0][0] ?? 0
@@ -290,7 +299,7 @@ class SqlJsDatabaseWrapper {
 
   exec(sql) {
     this.db.run(sql);
-    saveDb(this.db);
+    saveDb();
   }
 
   export() {
@@ -342,7 +351,7 @@ function migrate(dbInstance) {
   // One Google account can be linked to at most one user. SQLite allows many
   // NULLs in a unique index, so unlinked users are unaffected.
   dbInstance.run('CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google_sub ON users(google_sub)');
-  if (changed) saveDb(dbInstance);
+  return changed;
 }
 
 let _db = null;
@@ -353,21 +362,31 @@ export async function initDb() {
   const SQL = await initSqlJs();
   let dbInstance;
 
-  if (fs.existsSync(DB_PATH)) {
-    console.log(`[DB] Loading existing database from ${DB_PATH}`);
-    const fileBuffer = fs.readFileSync(DB_PATH);
-    dbInstance = new SQL.Database(fileBuffer);
-    migrate(dbInstance);
-    _db = new SqlJsDatabaseWrapper(dbInstance);
-  } else {
+  const isNew = !fs.existsSync(DB_PATH);
+  if (isNew) {
     console.log('[DB] Creating new database with empty tables...');
     dbInstance = new SQL.Database();
     dbInstance.run(SCHEMA_SQL);
-    migrate(dbInstance);
-    _db = new SqlJsDatabaseWrapper(dbInstance);
-    await bootstrapAdminUser(_db);
-    saveDb(dbInstance);
+  } else {
+    console.log(`[DB] Loading existing database from ${DB_PATH}`);
+    dbInstance = new SQL.Database(fs.readFileSync(DB_PATH));
   }
+  _saver = createDbSaver({
+    filePath: DB_PATH,
+    exportDb: () => dbInstance.export(),
+    delayMs: SAVE_DELAY_MS,
+  });
+  const migrated = migrate(dbInstance);
+  _db = new SqlJsDatabaseWrapper(dbInstance);
+  if (isNew) await bootstrapAdminUser(_db);
+  // A new or upgraded database is written straight away, not on the timer.
+  if (isNew || migrated) {
+    saveDb();
+    flushDb();
+  }
+  // Last chance for anything still pending, whatever the reason for exiting.
+  // The signal handlers in server.js flush earlier, on a graceful shutdown.
+  process.once('exit', flushDb);
 
   console.log(`[DB] SQLite (sql.js Wasm) ready.`);
   return _db;
