@@ -1,0 +1,30 @@
+# docker compose up -d --build
+#
+# Reads secrets from .env next to this file (copy .env.example). At minimum set
+# JWT_SECRET, JWT_REFRESH_SECRET and ADMIN_PASSWORD. They are passed to the
+# container at run time and are not part of the image.
+services:
+  cloudsentinel:
+    build: .
+    image: cloudsentinel:latest
+    restart: unless-stopped
+    init: true
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      PORT: "3001"
+      CLOUDSENTINEL_DB_PATH: /data/cloudsential.db
+      CLOUDSENTINEL_BACKUP_DIR: /data/backups
+      # Behind a reverse proxy on the Docker network, trust its address range
+      # so rate limiting and the audit log see the real client IP.
+      # TRUST_PROXY: 172.16.0.0/12
+    ports:
+      # Bound to loopback: put an HTTPS reverse proxy in front (see README).
+      - "127.0.0.1:3001:3001"
+    volumes:
+      - cloudsentinel-data:/data
+    # Gives the server time to flush pending database writes on `docker stop`.
+    stop_grace_period: 20s
+
+volumes:
+  cloudsentinel-data:
