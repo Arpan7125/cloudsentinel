@@ -3,10 +3,15 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "dev": "vite",
     "dev:server": "node server.js",
     "dev:full": "concurrently -k -n \"backend,frontend\" -c \"cyan,magenta\" \"node server.js\" \"vite\"",
+    "start": "node scripts/start.mjs",
+    "backup": "node scripts/backup-db.mjs",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",

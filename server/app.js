@@ -5,6 +5,7 @@ import { httpLogger } from './middleware/logger.js';
 import { auditContext } from './middleware/auditMiddleware.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { setSessionValidator } from './middleware/auth.js';
+import { frontendMiddleware } from './middleware/frontend.js';
 
 import { createHealthRoutes } from './routes/health.js';
 import { createAuthRoutes } from './routes/auth.js';
@@ -22,13 +23,31 @@ import { createConfigRoutes } from './routes/config.js';
 import { createAuditRoutes } from './routes/audit.js';
 import { createDevicePostureRoutes } from './routes/devicePosture.js';
 
-export function createApp(container) {
+/**
+ * Express `trust proxy` from TRUST_PROXY. Defaults to loopback: the Vite
+ * dev/preview server proxies /api from there and sets X-Forwarded-For, so
+ * req.ip is the real client address instead of the proxy's. Behind a reverse
+ * proxy on another host (or a Docker network), set TRUST_PROXY to its address
+ * or subnet, or to a hop count such as 1.
+ */
+export function trustProxySetting(value = process.env.TRUST_PROXY) {
+  if (value === undefined || value.trim() === '') return 'loopback';
+  const v = value.trim();
+  if (v === 'true') return true;
+  if (v === 'false') return false;
+  if (/^\d+$/.test(v)) return Number(v);
+  return v.split(',').map((s) => s.trim()).filter(Boolean);
+}
+
+/**
+ * @param container  services and engines from createContainer()
+ * @param options.frontendDir  when set, also serve the built dashboard from
+ *   this folder (production: npm start and the Docker image)
+ */
+export function createApp(container, { frontendDir } = {}) {
   const app = express();
 
-  // The Vite dev/preview server proxies /api from loopback and sets
-  // X-Forwarded-For, so trust it from there only: req.ip is then the real
-  // client address instead of the proxy's.
-  app.set('trust proxy', 'loopback');
+  app.set('trust proxy', trustProxySetting());
 
   // A token is only honoured while its login session is active.
   setSessionValidator((sessionId) => container.services.sessions.isActive(sessionId));
@@ -60,6 +79,8 @@ export function createApp(container) {
   app.use('/api/v1/config', createConfigRoutes(container.emailService));
   app.use('/api/v1/audit', createAuditRoutes(container.services.audit));
   app.use('/api/v1/device-posture', createDevicePostureRoutes(container.services.sessions));
+
+  if (frontendDir) app.use(frontendMiddleware(frontendDir));
 
   // Central error handling middleware
   app.use(errorHandler);
