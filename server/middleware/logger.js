@@ -7,7 +7,34 @@ import fs from 'fs';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const logDir = path.resolve(__dirname, '..', '..', 'logs');
 
-if (!fs.existsSync(logDir)) fs.mkdirSync(logDir, { recursive: true });
+/**
+ * Log files in `dir`, or none if it cannot be written to: a host with a
+ * read-only disk still runs, and logs to the console only.
+ */
+export function fileTransports(dir) {
+  const combined = path.join(dir, 'cloudsentinel.log');
+  const errors = path.join(dir, 'error.log');
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    for (const file of [combined, errors]) fs.closeSync(fs.openSync(file, 'a'));
+  } catch (err) {
+    console.warn(`[Logger] Cannot write to ${dir} (${err.code}); logging to the console only.`);
+    return [];
+  }
+  return [
+    new winston.transports.File({
+      filename: combined,
+      maxsize: 10 * 1024 * 1024, // 10MB
+      maxFiles: 5,
+    }),
+    new winston.transports.File({
+      filename: errors,
+      level: 'error',
+      maxsize: 10 * 1024 * 1024,
+      maxFiles: 3,
+    }),
+  ];
+}
 
 export const logger = winston.createLogger({
   level: process.env.LOG_LEVEL || 'info',
@@ -26,17 +53,7 @@ export const logger = winston.createLogger({
         })
       ),
     }),
-    new winston.transports.File({
-      filename: path.join(logDir, 'cloudsentinel.log'),
-      maxsize: 10 * 1024 * 1024, // 10MB
-      maxFiles: 5,
-    }),
-    new winston.transports.File({
-      filename: path.join(logDir, 'error.log'),
-      level: 'error',
-      maxsize: 10 * 1024 * 1024,
-      maxFiles: 3,
-    }),
+    ...fileTransports(logDir),
   ],
 });
 

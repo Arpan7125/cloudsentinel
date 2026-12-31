@@ -51,6 +51,15 @@ jobs:
         with:
           context: .
           push: false
+          load: true
           tags: cloudsentinel:ci
           cache-from: type=gha
           cache-to: type=gha,mode=max
+      - name: Run the demo from the image with a read-only disk
+        run: |
+          docker run -d --name demo --read-only -p 3998:3001 -e DEMO_MODE=true cloudsentinel:ci
+          for i in $(seq 30); do curl -sf localhost:3998/ -o /dev/null && break; sleep 1; done
+          docker logs demo
+          curl -sf localhost:3998/ | grep -q CloudSentinel
+          TOKEN=$(curl -sf -X POST localhost:3998/api/v1/demo/start | node -pe 'JSON.parse(require("fs").readFileSync(0)).data.token')
+          curl -sf -H "Authorization: Bearer $TOKEN" localhost:3998/api/v1/threats | grep -q SAMPLE

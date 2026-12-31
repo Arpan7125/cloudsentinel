@@ -117,11 +117,14 @@ npm start
 ```
 
 `npm start` sets `NODE_ENV=production` and `SERVE_WEB=true`, so the API server
-also serves the built dashboard (`dist/`), so the app, `/api` and the `/ws` event stream share one
+also serves the built dashboard (`dist/`). The app, `/api` and the `/ws` event stream share one
 origin and the refresh-token cookie works without the Vite proxy. It listens on
 `PORT` (default 3001). In production the auth cookies are marked `Secure`, so
 browsers only send them over HTTPS (or to `http://localhost`): put the server
 behind an HTTPS reverse proxy, as below.
+
+With `DEMO_MODE=true` nothing is saved or backed up, and the server also runs on
+a host with a read-only disk (it then logs to the console only).
 
 ### Docker
 

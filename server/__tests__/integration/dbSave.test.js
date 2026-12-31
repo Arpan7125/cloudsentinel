@@ -10,6 +10,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 describe('database saves', () => {
   let db;
   let flushDb;
+  let createMemoryDb;
   const dbPath = process.env.CLOUDSENTINEL_DB_PATH;
 
   const readFromDisk = async (sql) => {
@@ -27,6 +28,7 @@ describe('database saves', () => {
     process.env.CLOUDSENTINEL_DB_SAVE_DELAY_MS = '60000';
     const mod = await import('../../db.js');
     flushDb = mod.flushDb;
+    createMemoryDb = mod.createMemoryDb;
     db = await mod.initDb();
   });
 
@@ -50,5 +52,16 @@ describe('database saves', () => {
     expect(flushDb()).toBe(true);
     expect(await readFromDisk("SELECT COUNT(*) FROM audit_log WHERE actor = 'test'")).toEqual([[20]]);
     expect(flushDb()).toBe(false);
+  });
+
+  it('never saves an in-memory demo database', async () => {
+    flushDb();
+    const before = fs.readFileSync(dbPath);
+    const demo = await createMemoryDb();
+    demo.exec('CREATE TABLE demo_only (id TEXT)');
+    demo.prepare('INSERT INTO demo_only (id) VALUES (?)').run('visitor');
+    demo.save();
+    expect(flushDb()).toBe(false);
+    expect(fs.readFileSync(dbPath).equals(before)).toBe(true);
   });
 });

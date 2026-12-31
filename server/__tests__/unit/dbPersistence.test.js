@@ -133,6 +133,15 @@ describe('writeFileAtomic', () => {
     expect(fs.readdirSync(dir)).toEqual(['test.db']);
   });
 
+  it('finishes the file when the disk takes only part of a write', () => {
+    const shortFs = {
+      ...fs,
+      writeSync: (fd, data, offset = 0, length = data.length) => fs.writeSync(fd, data, offset, Math.min(length, 4)),
+    };
+    writeFileAtomic(file, Buffer.from('complete database'), shortFs);
+    expect(fs.readFileSync(file, 'utf8')).toBe('complete database');
+  });
+
   it('retries a rename that Windows briefly refuses', () => {
     let refusals = 2;
     const flakyFs = {

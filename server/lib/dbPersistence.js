@@ -29,7 +29,11 @@ export function writeFileAtomic(filePath, data, fsImpl = fs) {
   let fd;
   try {
     fd = fsImpl.openSync(tmpPath, 'w', 0o600);
-    fsImpl.writeSync(fd, data);
+    // One write may take only part of the data (a nearly full disk does this
+    // without an error), so carry on until every byte is in the file.
+    for (let done = 0; done < data.length;) {
+      done += fsImpl.writeSync(fd, data, done, data.length - done);
+    }
     fsImpl.fsyncSync(fd);
     fsImpl.closeSync(fd);
     fd = undefined;
