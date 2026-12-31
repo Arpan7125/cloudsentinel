@@ -55,7 +55,8 @@
   --severity-critical-soft: var(--danger-soft);
   --severity-high: 21 83% 38%;
   --severity-high-soft: 34 100% 92%;
-  --severity-medium: var(--warning);
+  /* Yellower than --warning, which was too close to high to tell apart in charts. */
+  --severity-medium: 45 95% 26%;
   --severity-medium-soft: var(--warning-soft);
   --severity-low: var(--success);
   --severity-low-soft: var(--success-soft);
@@ -132,7 +133,8 @@
   --neutral: 215 20% 70%;
   --neutral-soft: 217 30% 18%;
 
-  --severity-high: 25 95% 62%;
+  --severity-high: 18 95% 64%;
+  --severity-medium: 48 90% 60%;
   --severity-high-soft: 25 45% 20%;
 
   --shadow-sm: 0 1px 2px 0 hsl(0 0% 0% / 0.3);

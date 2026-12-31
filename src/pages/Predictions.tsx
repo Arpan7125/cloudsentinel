@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import {
   usePredictions,
   useOutcomeTally,
+  useReviewFinding,
   useHeuristicAssessment,
   useSimulatePolicy,
   useZtaPoliciesList,
@@ -47,6 +48,7 @@ export default function Predictions() {
   const { data: assessment, isLoading: assessmentLoading } = useHeuristicAssessment();
   const { data: policies } = useZtaPoliciesList();
   const simulate = useSimulatePolicy();
+  const review = useReviewFinding();
 
   const [minTrustScore, setMinTrustScore] = useState('75');
   const [policyId, setPolicyId] = useState('');
@@ -118,7 +120,7 @@ export default function Predictions() {
           icon={Brain}
           accent="success"
           loading={tallyLoading}
-          hint="Null until findings are reviewed"
+          hint="Shown once findings are reviewed"
         />
         <StatCard
           title="Current score"
@@ -290,7 +292,7 @@ export default function Predictions() {
                   <TableHead>Severity</TableHead>
                   <TableHead>Score</TableHead>
                   <TableHead className="hidden md:table-cell">Recommended action</TableHead>
-                  <TableHead className="hidden lg:table-cell">Outcome</TableHead>
+                  <TableHead>Your review</TableHead>
                   <TableHead className="hidden lg:table-cell">Scorer</TableHead>
                 </TableRow>
               </TableHeader>
@@ -317,19 +319,32 @@ export default function Predictions() {
                     <TableCell className="hidden font-mono text-xs text-foreground-muted md:table-cell">
                       {f.actionTaken}
                     </TableCell>
-                    <TableCell className="hidden lg:table-cell">
-                      <Badge
+                    <TableCell>
+                      {f.actualOutcome === 'Pending' ? (
+                        <div className="flex gap-1.5">
+                          {([['Matched', 'Correct'], ['Mismatched', 'False alarm']] as const).map(([outcome, label]) => (
+                            <Button key={outcome} variant="outline" size="sm" className="h-7 whitespace-nowrap px-2 text-xs"
+                              aria-label={`Mark “${f.threatType}” as ${label.toLowerCase()}`}
+                              disabled={review.isPending} onClick={() => review.mutate({ id: f.id, outcome })}>
+                              {label}
+                            </Button>
+                          ))}
+                        </div>
+                      ) : <div className="flex items-center gap-1.5"><Badge
                         variant={
                           f.actualOutcome === 'Matched'
                             ? 'success'
-                            : f.actualOutcome === 'Mismatched'
-                              ? 'destructive'
-                              : 'warning'
+                            : 'destructive'
                         }
                         className="text-xs font-semibold"
                       >
-                        {f.actualOutcome}
+                        {f.actualOutcome === 'Matched' ? 'Correct' : 'False alarm'}
                       </Badge>
+                      <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" disabled={review.isPending}
+                        aria-label={`Undo review of “${f.threatType}”`}
+                        onClick={() => review.mutate({ id: f.id, outcome: 'Pending' })}>
+                        Undo
+                      </Button></div>}
                     </TableCell>
                     <TableCell className="hidden font-mono text-xs text-foreground-subtle lg:table-cell">
                       {f.scorerVersion}

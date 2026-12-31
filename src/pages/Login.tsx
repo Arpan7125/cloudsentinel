@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { pageVariants } from '@/lib/motion';
 import { BASE_URL } from '@/lib/api-client';
+import { useDemoStatus } from '@/hooks/useApi';
 
 /** Messages for the server's redirect back from Google, keyed by its ?google= value. */
 const GOOGLE_ERRORS: Record<string, string> = {
@@ -27,6 +28,7 @@ export default function Login() {
   const [code, setCode] = useState('');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+  const { data: demo, isLoading: checkingDemo } = useDemoStatus();
   const [params, setParams] = useSearchParams();
   // Whether the server offers "Sign in with Google".
   const [googleConfigured, setGoogleConfigured] = useState(false);
@@ -174,6 +176,24 @@ export default function Login() {
           </p>
         </div>
 
+        {checkingDemo ? (
+          <div className="surface-card p-7 text-center text-sm text-foreground-muted shadow-raised" role="status">
+            Connecting to the server…
+          </div>
+        ) : demo?.enabled ? (
+          <div className="surface-card space-y-5 p-7 shadow-raised">
+            <h2 className="text-lg font-semibold text-foreground">Try the live demo</h2>
+            <ul className="list-disc space-y-2 pl-5 text-sm leading-relaxed text-foreground-muted">
+              <li>No account needed. You get your own private copy, filled with sample data.</li>
+              <li>Send yourself a sample AWS or Google Cloud finding and watch it arrive live.</li>
+              <li>Your copy is deleted after {demo.idleMinutes ?? 30} minutes without use.</li>
+            </ul>
+            <Button type="button" className="w-full gap-2" disabled={loading} onClick={() => submit('/api/v1/demo/start', {})}>
+              {loading && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+              {loading ? 'Preparing your copy…' : 'Start the demo'}
+            </Button>
+          </div>
+        ) : (
         <div className="surface-card p-7 shadow-raised">
           <form onSubmit={handleLogin} className="space-y-5">
             {googlePending ? (
@@ -272,6 +292,7 @@ export default function Login() {
             first run. All actions are recorded in the audit trail.
           </p>
         </div>
+        )}
       </motion.div>
     </div>
   );

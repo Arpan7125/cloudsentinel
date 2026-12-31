@@ -3,16 +3,46 @@
 // that read process.env at import time.
 import 'dotenv/config';
 import { createServer } from 'http';
+import { randomBytes } from 'crypto';
 import { createContainer } from './server/container.js';
 import { createApp } from './server/app.js';
 import { initWebSocket } from './server/websocket.js';
 import { startEngines } from './server/engines/index.js';
 import { logger } from './server/middleware/logger.js';
+import { withWeb } from './server/web.js';
+import { DemoSandboxes } from './server/demo/DemoSandboxes.js';
+import { createDemoApp } from './server/demo/app.js';
 
 const PORT = process.env.PORT || 3001;
+const DEMO_MODE = process.env.DEMO_MODE === 'true';
+const SERVE_WEB = process.env.SERVE_WEB === 'true';
+// How many reverse proxies stand in front of this server. Each adds one entry
+// to X-Forwarded-For; trusting more than there are would let a visitor fake
+// their address.
+const TRUST_PROXY = Number(process.env.TRUST_PROXY_HOPS) || 'loopback';
+
+/** Public demo: a private, temporary copy per visitor. Nothing is stored. */
+function startDemo() {
+  // Copies do not survive a restart, so the keys need not either.
+  process.env.JWT_SECRET = randomBytes(32).toString('base64url');
+  process.env.JWT_REFRESH_SECRET = randomBytes(32).toString('base64url');
+
+  const sandboxes = new DemoSandboxes({ trustProxy: TRUST_PROXY });
+  const app = createDemoApp(sandboxes, { trustProxy: TRUST_PROXY });
+  const httpServer = createServer(SERVE_WEB ? withWeb(app) : app);
+  const wss = initWebSocket(httpServer, (sid) => sandboxes.get(sid)?.container);
+  sandboxes.onDispose = (container) => wss.closeStream(container);
+  sandboxes.startSweeping();
+  httpServer.listen(PORT, () => logger.info(`[Server] Public demo listening on port ${PORT}`));
+}
 
 async function startServer() {
   try {
+    if (DEMO_MODE) {
+      startDemo();
+      return;
+    }
+
     logger.info('[Server] Launching CloudSentinel Orchestration Core...');
 
     // Tokens and stored TOTP secrets are keyed on JWT_SECRET. Refuse to start
@@ -35,8 +65,8 @@ async function startServer() {
     });
 
     // 2. Build Express App and HTTP server
-    const app = createApp(container);
-    const httpServer = createServer(app);
+    const app = createApp(container, { trustProxy: TRUST_PROXY });
+    const httpServer = createServer(SERVE_WEB ? withWeb(app) : app);
 
     // 3. Attach WebSocket Server
     initWebSocket(httpServer, container);

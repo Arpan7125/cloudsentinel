@@ -64,12 +64,12 @@ export default function Overview() {
         />
         <StatCard
           id="stat-policies-enforced"
-          title="Policies enforced"
+          title="Policies enabled"
           value={stats?.policiesEnforced ?? null}
           icon={Lock}
           accent="primary"
           loading={statsLoading}
-          hint="Policies currently enabled"
+          hint="Recorded policies switched on"
         />
         <StatCard
           id="stat-attestation-health"

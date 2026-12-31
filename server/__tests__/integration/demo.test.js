@@ -1,0 +1,204 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import request from 'supertest';
+import { createServer } from 'http';
+import WebSocket from 'ws';
+import { DemoSandboxes } from '../../demo/DemoSandboxes.js';
+import { createDemoApp } from '../../demo/app.js';
+import { initWebSocket, WS_PROTOCOL } from '../../websocket.js';
+
+const open = { requestsPerMinute: 10_000, startsPerMinute: 1000 };
+
+function build({ limits, appLimits = open, trustProxy } = {}) {
+  const sandboxes = new DemoSandboxes({ limits, trustProxy });
+  const app = createDemoApp(sandboxes, { limits: appLimits, trustProxy });
+  return { sandboxes, app };
+}
+
+async function start(app, ip) {
+  const req = request(app).post('/api/v1/demo/start');
+  if (ip) req.set('X-Forwarded-For', ip);
+  const res = await req;
+  return {
+    res,
+    auth: { Authorization: `Bearer ${res.body.data?.token}` },
+    cookie: res.headers['set-cookie']?.[0].split(';')[0],
+  };
+}
+
+describe('Public demo', () => {
+  let demo;
+  beforeEach(() => { demo = build({ limits: { maxPerAddress: 100 } }); });
+
+  it('says it is a demo', async () => {
+    const res = await request(demo.app).get('/api/v1/demo/status');
+    expect(res.body.data).toEqual({ enabled: true, idleMinutes: 30 });
+  });
+
+  it('starts a copy with labelled sample data and scores computed from it', async () => {
+    const { res, auth } = await start(demo.app);
+    expect(res.status).toBe(201);
+
+    const threats = (await request(demo.app).get('/api/v1/threats').set(auth)).body.data;
+    expect(threats.length).toBeGreaterThan(4);
+    for (const t of threats) expect(t.title).toMatch(/^\[SAMPLE\] /);
+
+    const sessions = (await request(demo.app).get('/api/v1/sessions').set(auth)).body.data;
+    const zta = demo.sandboxes.get(demo.sandboxes.bySession.keys().next().value).container.engines.zta;
+    for (const s of sessions) expect(s.trustScore).toBe(zta.evaluateTrust(s).total);
+    expect(sessions.find((s) => s.username === 'dana.sample').subScores.behavior).toBe(0);
+
+    const findings = (await request(demo.app).get('/api/v1/predictions').set(auth)).body.data;
+    expect(findings).toHaveLength(1);
+  });
+
+  it('lets a finding be reviewed, which gives an agreement rate', async () => {
+    const { auth } = await start(demo.app);
+    const [finding] = (await request(demo.app).get('/api/v1/predictions').set(auth)).body.data;
+    const review = (outcome, id = finding.id) =>
+      request(demo.app).post(`/api/v1/predictions/${id}/outcome`).set(auth).send({ outcome });
+    const tally = async () => (await request(demo.app).get('/api/v1/predictions/outcomes').set(auth)).body.data;
+
+    expect((await tally()).agreementRate).toBeNull();
+    expect((await review('Matched')).body.data.actualOutcome).toBe('Matched');
+    expect((await tally()).agreementRate).toBe(100);
+    expect((await review('Maybe')).status).toBe(400);
+    expect((await review('Matched', 'missing')).status).toBe(404);
+  });
+
+  it('never invents an attestation result', async () => {
+    const { auth } = await start(demo.app);
+    const stats = (await request(demo.app).get('/api/v1/overview/stats').set(auth)).body.data;
+    expect(stats.attestationHealth).toBeNull();
+  });
+
+  it('keeps visitors apart', async () => {
+    const a = await start(demo.app);
+    const b = await start(demo.app);
+    const created = await request(demo.app).post('/api/v1/policies').set(a.auth)
+      .send({ name: 'Only for A', description: 'x', type: 'identity' });
+    expect(created.status).toBe(201);
+
+    const names = async (auth) => (await request(demo.app).get('/api/v1/policies').set(auth)).body.data.map((p) => p.name);
+    expect(await names(a.auth)).toContain('Only for A');
+    expect(await names(b.auth)).not.toContain('Only for A');
+
+    const sessionsB = (await request(demo.app).get('/api/v1/sessions').set(b.auth)).body.data;
+    expect(sessionsB.filter((s) => s.username === 'demo')).toHaveLength(1);
+    const own = sessionsB.find((s) => s.username === 'demo');
+    const revoke = await request(demo.app).post(`/api/v1/sessions/${own.id}/revoke`).set(a.auth);
+    expect(revoke.status).toBe(404);
+  });
+
+  it('turns off account settings, passwords and alert email', async () => {
+    const { auth } = await start(demo.app);
+    for (const path of ['auth/login', 'auth/password', 'auth/mfa/setup', 'auth/mfa/enable', 'auth/google/start', 'config']) {
+      const res = await request(demo.app).post(`/api/v1/${path}`).set(auth).send({ email: 'someone@example.com' });
+      expect(res.status, path).toBe(403);
+      expect(res.body.error.code).toBe('ERR_DEMO_DISABLED');
+    }
+  });
+
+  it('adds sample findings through the real parser, up to a limit', async () => {
+    const { auth } = await start(demo.app);
+    const count = async () => (await request(demo.app).get('/api/v1/threats').set(auth)).body.data.length;
+    const before = await count();
+    expect((await request(demo.app).post('/api/v1/demo/event').set(auth)).status).toBe(201);
+    expect(await count()).toBe(before + 1);
+
+    for (let i = 1; i < 25; i++) await request(demo.app).post('/api/v1/demo/event').set(auth);
+    expect((await request(demo.app).post('/api/v1/demo/event').set(auth)).status).toBe(429);
+    expect((await request(demo.app).post('/api/v1/demo/event')).status).toBe(401);
+  });
+
+  it('refreshes the access token from the cookie and discards the copy at sign-out', async () => {
+    const { auth, cookie } = await start(demo.app);
+    const refreshed = await request(demo.app).post('/api/v1/auth/refresh').set('Cookie', cookie);
+    expect(refreshed.status).toBe(200);
+
+    expect((await request(demo.app).post('/api/v1/auth/logout').set(auth).set('Cookie', cookie)).status).toBe(200);
+    expect(demo.sandboxes.bySession.size).toBe(0);
+    expect((await request(demo.app).get('/api/v1/threats').set(auth)).status).toBe(401);
+    expect((await request(demo.app).post('/api/v1/auth/refresh').set('Cookie', cookie)).status).toBe(401);
+  });
+
+  it('discards a copy that has been idle too long', async () => {
+    const { auth } = await start(demo.app);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(Date.now() + 31 * 60 * 1000);
+      demo.sandboxes.sweep();
+      expect(demo.sandboxes.bySession.size).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect((await request(demo.app).get('/api/v1/threats').set(auth)).status).toBe(401);
+  });
+
+  it('limits copies per address and in total', async () => {
+    const { app, sandboxes } = build({ limits: { maxPerAddress: 2, maxSandboxes: 3 }, trustProxy: 1 });
+    const first = await start(app, '192.0.2.1');
+    await start(app, '192.0.2.1');
+    await start(app, '192.0.2.1');
+    expect(sandboxes.bySession.size).toBe(2);
+    expect((await request(app).get('/api/v1/threats').set(first.auth)).status).toBe(401);
+
+    await start(app, '192.0.2.2');
+    const refused = await start(app, '192.0.2.3');
+    expect(refused.res.status).toBe(503);
+    expect(sandboxes.bySession.size).toBe(3);
+  });
+
+  it('limits how many changes one copy accepts', async () => {
+    const { auth } = await start(demo.app);
+    demo.sandboxes.bySession.values().next().value.writes = 300;
+    const res = await request(demo.app).post('/api/v1/policies').set(auth)
+      .send({ name: 'One too many', description: 'x', type: 'identity' });
+    expect(res.status).toBe(429);
+    expect((await request(demo.app).get('/api/v1/policies').set(auth)).status).toBe(200);
+  });
+});
+
+describe('Demo event stream', () => {
+  let demo;
+  let server;
+  let port;
+
+  beforeAll(async () => {
+    demo = build();
+    server = createServer(demo.app);
+    const wss = initWebSocket(server, (sid) => demo.sandboxes.get(sid)?.container);
+    demo.sandboxes.onDispose = (container) => wss.closeStream(container);
+    await new Promise((resolve) => { server.listen(0, '127.0.0.1', resolve); });
+    port = server.address().port;
+  });
+  afterAll(() => {
+    demo.sandboxes.stop();
+    server.close();
+  });
+
+  const connect = (token) => new Promise((resolve, reject) => {
+    const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`, [WS_PROTOCOL, `bearer.${token}`]);
+    ws.messages = [];
+    ws.on('message', (m) => {
+      ws.messages.push(JSON.parse(m).type);
+      if (ws.messages.length === 1) resolve(ws);
+    });
+    ws.on('error', reject);
+  });
+
+  it('delivers findings only to the visitor who sent them, and closes with the copy', async () => {
+    const a = await start(demo.app);
+    const b = await start(demo.app);
+    const wsA = await connect(a.res.body.data.token);
+    const wsB = await connect(b.res.body.data.token);
+
+    await request(demo.app).post('/api/v1/demo/event').set(a.auth);
+    await vi.waitFor(() => expect(wsA.messages).toContain('THREAT_DETECTED'));
+
+    const closed = new Promise((resolve) => { wsA.on('close', resolve); });
+    await request(demo.app).post('/api/v1/auth/logout').set(a.auth);
+    expect(await closed).toBe(4401);
+    expect(wsB.messages).toEqual(['SYSTEM_INFO']);
+    wsB.close();
+  });
+});

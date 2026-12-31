@@ -15,7 +15,7 @@ import { cn } from '@/lib/utils';
 import { pageVariants } from '@/lib/motion';
 import {
   useMfaStatus, useBeginMfaSetup, useConfirmMfa, useChangePassword,
-  useGoogleLink, useStartGoogleLink, useUnlinkGoogle, useRegenerateRecoveryCodes,
+  useDemoStatus, useGoogleLink, useStartGoogleLink, useUnlinkGoogle, useRegenerateRecoveryCodes,
 } from '@/hooks/useApi';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
 
@@ -26,6 +26,31 @@ import { useCurrentUser } from '@/hooks/useCurrentUser';
  * second factor, so this is where a user moves that score off its floor.
  */
 export default function Account() {
+  const { data: demo, isLoading } = useDemoStatus();
+  if (isLoading) return <Skeleton className="h-64" />;
+  return demo?.enabled ? <DemoAccount /> : <AccountSettings />;
+}
+
+/** The demo has no password to sign in with again, so its account settings are off. */
+function DemoAccount() {
+  return (
+    <div className="space-y-6">
+      <PageHeader title="Account security" subtitle="Turned off in the public demo" />
+      <SectionCard title="What this page does in a real installation" bodyClassName="space-y-3 text-sm leading-relaxed text-foreground-muted">
+        <p>
+          You can change your password, turn on two-factor authentication with an authenticator app, save one-time
+          recovery codes and link a Google account.
+        </p>
+        <p>
+          The demo signs you in without a password, so changing any of these would only lock you out of your copy.
+          To try them, run CloudSentinel on your own computer by following the README.
+        </p>
+      </SectionCard>
+    </div>
+  );
+}
+
+function AccountSettings() {
   const reduced = useReducedMotion() ?? false;
   const user = useCurrentUser();
   const { data: mfa, isLoading } = useMfaStatus();

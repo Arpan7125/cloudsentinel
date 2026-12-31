@@ -21,7 +21,7 @@ export class PolicyService {
     return policy;
   }
 
-  /** Defines a new policy. It records no violations until it is evaluated. */
+  /** Records a new policy. */
   create(fields, auditCtx) {
     const policy = this.repo.create({ id: randomBytes(8).toString('hex'), ...fields });
     this.audit.log({

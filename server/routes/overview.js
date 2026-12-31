@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { ApiResponse } from '../middleware/responseEnvelope.js';
+import { queryInt } from '../lib/queryInt.js';
 import { requireAuth } from '../middleware/auth.js';
 
 export function createOverviewRoutes(overviewService) {
@@ -17,7 +18,7 @@ export function createOverviewRoutes(overviewService) {
 
   router.get('/timeline', (req, res, next) => {
     try {
-      const days = parseInt(req.query.days || '7');
+      const days = queryInt(req.query.days, { fallback: 7, max: 90 });
       const timeline = overviewService.getTimeline(days);
       res.json(ApiResponse.success(timeline));
     } catch (err) {

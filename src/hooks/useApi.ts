@@ -158,6 +158,22 @@ export function useOutcomeTally() {
   });
 }
 
+/** Records whether a finding matched what the analyst found. */
+export function useReviewFinding() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, outcome }: { id: string; outcome: AnomalyFinding['actualOutcome'] }) =>
+      apiClient<AnomalyFinding>(`/predictions/${id}/outcome`, { method: 'POST', body: JSON.stringify({ outcome }) }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['predictions'] });
+      queryClient.invalidateQueries({ queryKey: ['prediction-outcomes'] });
+    },
+    onError: (error: Error) => {
+      toast.error(`Could not save the review: ${error.message}`);
+    },
+  });
+}
+
 /** Live heuristic assessment, with the components that produced the score. */
 export function useHeuristicAssessment() {
   return useQuery({
@@ -216,6 +232,27 @@ export function useDevicePostureStatus() {
 }
 
 /** The saved alert recipient, or null if none is configured. */
+/** Whether this server is the public demo (sample data, one private copy per visitor). */
+export function useDemoStatus() {
+  return useQuery({
+    queryKey: ['demo', 'status'],
+    queryFn: () => apiClient<{ enabled: boolean; idleMinutes?: number }>('/demo/status'),
+    staleTime: Infinity,
+    retry: 2,
+  });
+}
+
+/** Asks the demo server to send the next sample cloud finding. */
+export function useSendSampleEvent() {
+  return useMutation({
+    // The threat itself arrives, and is announced, over the event stream.
+    mutationFn: () => apiClient<{ title: string }>('/demo/event', { method: 'POST' }),
+    onError: (error: Error) => {
+      toast.error(error.message);
+    },
+  });
+}
+
 export function useAlertRecipient() {
   return useQuery({
     queryKey: ['config', 'alert-recipient'],

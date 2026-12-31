@@ -1,4 +1,5 @@
 import { useApiStore } from '@/store/useApiStore';
+import { devLog } from '@/lib/devLog';
 
 /** Error thrown by apiClient, carrying the structured error from the envelope. */
 export interface ApiError extends Error {
@@ -39,15 +40,15 @@ export async function apiClient<T>(
   
   const token = localStorage.getItem('cs-token');
 
-  console.groupCollapsed(
+  devLog.groupCollapsed(
     `%c[API Request] %c${method} %c${versionedPath}`,
     'color: #3b82f6; font-weight: bold;',
     'color: #10b981; font-weight: bold;',
     'color: #e2e8f0;'
   );
-  console.log(`Request Time: ${timestamp}`);
-  console.log(`Full URL: ${url}`);
-  console.groupEnd();
+  devLog.log(`Request Time: ${timestamp}`);
+  devLog.log(`Full URL: ${url}`);
+  devLog.groupEnd();
 
   const headers = {
     'Content-Type': 'application/json',
@@ -112,18 +113,18 @@ export async function apiClient<T>(
     const isSuccess = response.ok && envelope?.success !== false;
     const logColor = isSuccess ? '#10b981' : '#ef4444';
 
-    console.groupCollapsed(
+    devLog.groupCollapsed(
       `%c[API Response] %c${method} %c${versionedPath} %c(${response.status}) - ${duration}ms`,
       'color: #3b82f6; font-weight: bold;',
       `color: ${logColor}; font-weight: bold;`,
       'color: #e2e8f0;',
       `color: ${logColor}; font-weight: bold;`
     );
-    console.log(`Response Time: ${responseTimestamp}`);
-    console.log(`Status: ${response.status} ${response.statusText}`);
-    console.log(`Latency: ${duration}ms`);
-    console.log('Envelope Payload:', envelope ?? rawBody);
-    console.groupEnd();
+    devLog.log(`Response Time: ${responseTimestamp}`);
+    devLog.log(`Status: ${response.status} ${response.statusText}`);
+    devLog.log(`Latency: ${duration}ms`);
+    devLog.log('Envelope Payload:', envelope ?? rawBody);
+    devLog.groupEnd();
 
     if (!response.ok || envelope?.success === false) {
       const errMessage = envelope?.error?.message || `HTTP error! status: ${response.status}`;
@@ -144,16 +145,16 @@ export async function apiClient<T>(
     const endTime = performance.now();
     const duration = Math.round(endTime - startTime);
     
-    console.groupCollapsed(
+    devLog.groupCollapsed(
       `%c[API Failure] %c${method} %c${versionedPath} - ${duration}ms`,
       'color: #ef4444; font-weight: bold;',
       'color: #f59e0b; font-weight: bold;',
       'color: #e2e8f0;'
     );
-    console.log(`Failure Time: ${new Date().toISOString()}`);
-    console.log(`Latency: ${duration}ms`);
-    console.error('Error Details:', error);
-    console.groupEnd();
+    devLog.log(`Failure Time: ${new Date().toISOString()}`);
+    devLog.log(`Latency: ${duration}ms`);
+    devLog.error('Error Details:', error);
+    devLog.groupEnd();
 
     throw error;
   } finally {
@@ -162,7 +163,7 @@ export async function apiClient<T>(
 }
 
 function loggerDebug(msg: string) {
-  console.debug(`%c${msg}`, 'color: #f59e0b; font-weight: bold;');
+  devLog.debug(`%c${msg}`, 'color: #f59e0b; font-weight: bold;');
 }
 
 function handleAuthFailure() {

@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - run: npm audit --audit-level=high
+      - name: Start the built demo and use it
+        run: |
+          DEMO_MODE=true SERVE_WEB=true PORT=3999 node server.js &
+          for i in $(seq 1 30); do curl -sf localhost:3999/api/v1/health && break; sleep 1; done
+          curl -sf localhost:3999/ | grep -q CloudSentinel
+          TOKEN=$(curl -sf -X POST localhost:3999/api/v1/demo/start | node -pe 'JSON.parse(require("fs").readFileSync(0)).data.token')
+          curl -sf -H "Authorization: Bearer $TOKEN" localhost:3999/api/v1/threats | grep -q SAMPLE

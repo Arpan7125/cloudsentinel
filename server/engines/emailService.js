@@ -78,7 +78,7 @@ export class EmailService {
     const severityWord = threat.severity === 'critical' ? 'Critical' : 'High-severity';
 
     const mailOptions = {
-      from: '"CloudSentinel Security" <no-reply@cloudsential.local>',
+      from: '"CloudSentinel Security" <no-reply@cloudsentinel.local>',
       to: this.adminEmail,
       subject: `[CloudSentinel ALERT] ${severityWord} threat: ${threat.title}`,
       text: [
