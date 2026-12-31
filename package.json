@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "start": "node server.js",
     "dev:server": "node server.js",
     "dev:full": "concurrently -k -n \"backend,frontend\" -c \"cyan,magenta\" \"node server.js\" \"vite\"",
     "build": "tsc -b && vite build",

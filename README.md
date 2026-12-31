@@ -12,7 +12,7 @@ Academic / portfolio project.
 ```bash
 npm install
 npm run build
-DEMO_MODE=true SERVE_WEB=true npm run server
+DEMO_MODE=true SERVE_WEB=true npm start
 ```
 
 Open `http://localhost:3001` and press **Start the demo**. No account and no secrets
