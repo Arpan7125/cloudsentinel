@@ -64,7 +64,7 @@ export async function createContainer({ db: givenDb, eventBus = defaultBus, emai
   const engines = {
     zta: new ZtaEngine(repos, eventBus),
     pqc: new PqcEngine(repos, eventBus),
-    attestation: new AttestationEngine(repos, eventBus),
+    attestation: new AttestationEngine(),
     anomaly: new AnomalyEngine(repos, eventBus),
   };
 

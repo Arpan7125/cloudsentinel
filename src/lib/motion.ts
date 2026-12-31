@@ -65,7 +65,7 @@ export function cardVariants(reduced: boolean): Variants {
 }
 
 /**
- * Hover/press feedback for interactive cards.
+ * Hover feedback for cards. No press feedback: it would make them Tab stops.
  *
  * Returns an empty object under reduced motion so the card simply does not
  * move; the border and shadow change is handled in CSS, which stays available.
@@ -75,7 +75,6 @@ export function useCardInteraction() {
   if (reduced) return {};
   return {
     whileHover: { y: -3, transition: { duration: DURATION.fast, ease: EASE_OUT } },
-    whileTap: { y: -1, transition: { duration: 0.1 } },
   };
 }
 

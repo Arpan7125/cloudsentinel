@@ -53,10 +53,6 @@ export function seedDemo({ repos, services, engines }) {
   for (const q of PQC_SERVICES) repos.pqc.createService({ id: newId(), ...q });
   for (const c of CONTROLS) repos.compliance.create({ id: newId(), ...c });
 
-  // One real pass of the scorer over these rows, so its page is not empty for
-  // the first minute.
-  engines.anomaly.tick();
-
   services.audit.log({
     actor: 'demo:sample-data',
     action: 'DEMO_DATA_LOADED',

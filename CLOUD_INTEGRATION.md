@@ -82,9 +82,10 @@ https://<your-subdomain>.ngrok-free.app/api/v1/events/cloud
 
 3. Target: **EventBridge API destination** → `CloudSentinel-Webhook`.
 
-GuardDuty publishes severity on a 0.1–8.9 scale. CloudSentinel rescales it to 0–100
-for the risk score and maps the bands as AWS documents them: ≥7.0 high, ≥4.0 medium,
-below that low. GuardDuty has no critical tier, so findings never map to critical.
+GuardDuty publishes severity on a 1.0–10.0 scale. CloudSentinel rescales it to 0–100
+for the risk score and maps the bands as
+[AWS documents them](https://docs.aws.amazon.com/guardduty/latest/ug/guardduty_findings-severity.html):
+≥9.0 critical, ≥7.0 high, ≥4.0 medium, below that low.
 
 ## 3. GCP — Security Command Center via Pub/Sub
 
@@ -142,8 +143,8 @@ It appears on the Threats page within seconds. Resolve it there once you have se
 ## 4. Email alerts
 
 With no SMTP host configured, the server sets up an **Ethereal** test inbox on startup
-and logs a preview link. Those mails are not delivered to real recipients, and the
-dashboard says so.
+and logs a preview link. Those mails are not delivered to real recipients. The
+dashboard does not show this, so check the server log.
 
 To send real mail, in `.env`:
 

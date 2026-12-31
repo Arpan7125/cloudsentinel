@@ -99,11 +99,11 @@ export default function Predictions() {
       >
         <StatCard
           title="Findings recorded"
-          value={findings ? findings.length : null}
+          value={tally ? tally.total : null}
           icon={Database}
           accent="primary"
           loading={isLoading}
-          hint="Since the platform started"
+          hint="All findings so far"
         />
         <StatCard
           title="Reviewed"
@@ -214,6 +214,7 @@ export default function Predictions() {
                 type="number"
                 min={0}
                 max={100}
+                required
                 value={minTrustScore}
                 onChange={(e) => setMinTrustScore(e.target.value)}
                 className="w-full rounded-md border border-border bg-surface-sunken px-3 py-2 font-mono text-xs text-foreground"
@@ -292,8 +293,8 @@ export default function Predictions() {
                   <TableHead>Severity</TableHead>
                   <TableHead>Score</TableHead>
                   <TableHead className="hidden md:table-cell">Recommended action</TableHead>
-                  <TableHead>Your review</TableHead>
                   <TableHead className="hidden lg:table-cell">Scorer</TableHead>
+                  <TableHead className="action-cell !text-left">Your review</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -319,9 +320,12 @@ export default function Predictions() {
                     <TableCell className="hidden font-mono text-xs text-foreground-muted md:table-cell">
                       {f.actionTaken}
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="hidden font-mono text-xs text-foreground-subtle lg:table-cell">
+                      {f.scorerVersion}
+                    </TableCell>
+                    <TableCell className="action-cell !text-left">
                       {f.actualOutcome === 'Pending' ? (
-                        <div className="flex gap-1.5">
+                        <div className="flex flex-col gap-1.5 sm:flex-row">
                           {([['Matched', 'Correct'], ['Mismatched', 'False alarm']] as const).map(([outcome, label]) => (
                             <Button key={outcome} variant="outline" size="sm" className="h-7 whitespace-nowrap px-2 text-xs"
                               aria-label={`Mark “${f.threatType}” as ${label.toLowerCase()}`}
@@ -345,9 +349,6 @@ export default function Predictions() {
                         onClick={() => review.mutate({ id: f.id, outcome: 'Pending' })}>
                         Undo
                       </Button></div>}
-                    </TableCell>
-                    <TableCell className="hidden font-mono text-xs text-foreground-subtle lg:table-cell">
-                      {f.scorerVersion}
                     </TableCell>
                   </TableRow>
                 ))}

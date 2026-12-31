@@ -41,7 +41,10 @@ export class OverviewService {
   /** Chronological feed built from real threat rows and real audit entries. */
   getActivityEvents() {
     const threats = this.repos.threats.findAll({ limit: 5 });
-    const audits = this.repos.audit.findAll({ limit: 10 });
+    let audits = this.repos.audit.findAll({ limit: 10 });
+    // In the demo, leave out the entries that filling in the sample data made.
+    const loaded = audits.findIndex((a) => a.action === 'DEMO_DATA_LOADED');
+    if (loaded !== -1) audits = audits.slice(0, loaded);
 
     const events = [];
 

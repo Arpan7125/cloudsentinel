@@ -1,3 +1,4 @@
+import { parseCloudEvent } from '../../routes/events.js';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import { createServer } from 'http';
@@ -49,6 +50,24 @@ describe('Public demo', () => {
 
     const findings = (await request(demo.app).get('/api/v1/predictions').set(auth)).body.data;
     expect(findings).toHaveLength(1);
+  });
+
+  it('filters the audit trail by any part of an action, as the page displays it', async () => {
+    const { auth } = await start(demo.app);
+    const search = async (query) => (await request(demo.app).get('/api/v1/audit').query(query).set(auth)).body.data;
+
+    const found = await search({ action: 'demo data' });
+    expect(found.items.map((i) => i.action)).toEqual(['DEMO_DATA_LOADED']);
+    expect(found.total).toBe(1);
+    expect((await search({ actor: 'SAMPLE-DATA' })).total).toBeGreaterThan(1);
+    expect((await search({ action: '%' })).total).toBe(0);
+  });
+
+  it('opens the activity feed with findings, not with how the sample data was made', async () => {
+    const { auth } = await start(demo.app);
+    const feed = (await request(demo.app).get('/api/v1/overview/activity').set(auth)).body.data;
+    expect(feed.length).toBeGreaterThan(0);
+    expect(feed.every((e) => !e.message.includes('sample-data'))).toBe(true);
   });
 
   it('lets a finding be reviewed, which gives an agreement rate', async () => {
@@ -201,4 +220,12 @@ describe('Demo event stream', () => {
     expect(wsB.messages).toEqual(['SYSTEM_INFO']);
     wsB.close();
   });
+});
+
+describe('GuardDuty severity bands', () => {
+  it.each([[9.5, 'critical'], [9, 'critical'], [8.9, 'high'], [7, 'high'], [6.9, 'medium'], [4, 'medium'], [3.9, 'low']])(
+    'maps %s to %s', (severity, expected) => {
+      const event = { source: 'aws.guardduty', 'detail-type': 'GuardDuty Finding', detail: { type: 'Recon:EC2/Portscan', severity } };
+      expect(parseCloudEvent(event).severity).toBe(expected);
+    });
 });

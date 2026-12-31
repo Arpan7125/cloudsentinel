@@ -15,17 +15,18 @@ export function getIntegrationStatus() {
      * Hardware TEE remote attestation (Intel PCS / AMD KDS / Azure MAA).
      * Verifying a real quote requires the attesting hardware to produce it and
      * a network path to the manufacturer's certificate service. Neither is
-     * available in a local demo, so this is off unless explicitly wired up.
+     * available here and no client for them exists, so this is always off.
      */
     attestation: {
       id: 'attestation',
       label: 'TEE Remote Attestation',
-      configured: Boolean(process.env.ATTESTATION_PROVIDER_URL),
-      provider: process.env.ATTESTATION_PROVIDER || null,
-      requires: ['ATTESTATION_PROVIDER', 'ATTESTATION_PROVIDER_URL'],
+      configured: false,
+      provider: null,
+      requires: [],
       detail:
-        'Quote verification requires a hardware TEE to produce a signed quote and a reachable '
-        + 'Intel PCS / AMD KDS endpoint to validate it against the manufacturer root of trust.',
+        'Not implemented in this build. Verifying a quote needs a hardware TEE to produce it and a client '
+        + 'for the manufacturer\'s certificate service (Intel PCS or AMD KDS) to check it. CloudSentinel has '
+        + 'neither, so it reports no result.',
     },
 
     /**

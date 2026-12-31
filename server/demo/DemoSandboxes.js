@@ -74,6 +74,9 @@ export class DemoSandboxes {
         [user.id, user.username, user.email, '!', user.role]);
       const session = container.services.sessions.startFromLogin(user, ipAddress);
 
+      // One real pass of the scorer, with the visitor's own session included, so
+      // its page is not empty for the first minute.
+      container.engines.anomaly.tick();
       container.engines.zta.start();
       container.engines.anomaly.start();
 

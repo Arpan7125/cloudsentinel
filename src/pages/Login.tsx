@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { pageVariants } from '@/lib/motion';
+import { sessionEnded, clearSessionEnded } from '@/lib/session';
 import { BASE_URL } from '@/lib/api-client';
 import { useDemoStatus } from '@/hooks/useApi';
 
@@ -27,6 +28,7 @@ export default function Login() {
   const [needsCode, setNeedsCode] = useState(false);
   const [code, setCode] = useState('');
   const [loading, setLoading] = useState(false);
+  const [ended] = useState(sessionEnded);
   const navigate = useNavigate();
   const { data: demo, isLoading: checkingDemo } = useDemoStatus();
   const [params, setParams] = useSearchParams();
@@ -51,6 +53,7 @@ export default function Login() {
    */
   const submit = useCallback(async (path: string, body: Record<string, string>) => {
     setLoading(true);
+    clearSessionEnded();
     try {
       // credentials: 'include' lets the browser store the refresh-token cookie.
       const response = await fetch(`${BASE_URL}${path}`, {
@@ -176,6 +179,12 @@ export default function Login() {
           </p>
         </div>
 
+        {ended && !checkingDemo && (
+          <p role="status" className="mb-4 rounded-card border border-info/25 bg-info-soft px-4 py-3 text-sm text-info">
+            {demo?.enabled ? 'Your demo copy has ended. Start a new one below.' : 'Your session has ended. Sign in again.'}
+          </p>
+        )}
+
         {checkingDemo ? (
           <div className="surface-card p-7 text-center text-sm text-foreground-muted shadow-raised" role="status">
             Connecting to the server…
@@ -186,7 +195,7 @@ export default function Login() {
             <ul className="list-disc space-y-2 pl-5 text-sm leading-relaxed text-foreground-muted">
               <li>No account needed. You get your own private copy, filled with sample data.</li>
               <li>Send yourself a sample AWS or Google Cloud finding and watch it arrive live.</li>
-              <li>Your copy is deleted after {demo.idleMinutes ?? 30} minutes without use.</li>
+              <li>Your copy is deleted after {demo.idleMinutes ?? 30} minutes without use, or after 2 hours.</li>
             </ul>
             <Button type="button" className="w-full gap-2" disabled={loading} onClick={() => submit('/api/v1/demo/start', {})}>
               {loading && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}

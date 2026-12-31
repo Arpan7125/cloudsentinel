@@ -1,5 +1,6 @@
 import { useApiStore } from '@/store/useApiStore';
 import { devLog } from '@/lib/devLog';
+import { markSessionEnded } from '@/lib/session';
 
 /** Error thrown by apiClient, carrying the structured error from the envelope. */
 export interface ApiError extends Error {
@@ -167,6 +168,7 @@ function loggerDebug(msg: string) {
 }
 
 function handleAuthFailure() {
+  if (localStorage.getItem('cs-token')) markSessionEnded();
   localStorage.removeItem('cs-token');
   if (window.location.pathname !== '/login') {
     window.location.replace('/login');

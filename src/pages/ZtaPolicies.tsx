@@ -185,7 +185,7 @@ export default function ZtaPolicies() {
 
       <SectionCard
         title="Policy decision point"
-        description="How the trust score is computed — NIST SP 800-207"
+        description="How the trust score is computed. The formula and weights are this project's own, inspired by NIST SP 800-207"
         bodyClassName="grid gap-4 lg:grid-cols-2"
       >
         <div className="space-y-3 text-xs leading-relaxed text-foreground-muted">
@@ -197,9 +197,11 @@ export default function ZtaPolicies() {
             T = 0.30·Identity + 0.25·Device + 0.25·Behaviour + 0.20·Network
           </code>
           <p>
-            Identity decays with session age and is penalised for weak MFA. Device reflects EDR, disk
-            encryption and patch level. Behaviour drops to zero on impossible travel above 900 km/h.
-            Network scores by segment and IP reputation.
+            Identity decays with session age and loses points for missing MFA and for administrator accounts.
+            Device reflects endpoint protection, disk encryption and patch level. Behaviour loses points for
+            sign-ins outside working hours and drops to zero on travel above 900 km/h. Network scores by segment
+            and IP reputation. No location or reputation service is connected, so real sign-ins never report
+            travel speed or reputation; only sample sessions carry them.
           </p>
         </div>
 

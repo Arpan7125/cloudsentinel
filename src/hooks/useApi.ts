@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api-client';
+import { useSecurityStore } from '@/store/useSecurityStore';
 import { toast } from 'sonner';
 import type {
   ThreatEvent,
@@ -244,9 +245,16 @@ export function useDemoStatus() {
 
 /** Asks the demo server to send the next sample cloud finding. */
 export function useSendSampleEvent() {
+  const queryClient = useQueryClient();
   return useMutation({
     // The threat itself arrives, and is announced, over the event stream.
     mutationFn: () => apiClient<{ title: string }>('/demo/event', { method: 'POST' }),
+    onSuccess: ({ title }) => {
+      if (useSecurityStore.getState().wsStatus === 'connected') return;
+      queryClient.invalidateQueries({ queryKey: ['threats'] });
+      queryClient.invalidateQueries({ queryKey: ['overview'] });
+      toast.info(`Finding received: ${title}`, { description: 'The live event stream is disconnected.' });
+    },
     onError: (error: Error) => {
       toast.error(error.message);
     },
@@ -551,9 +559,9 @@ export function useResolveThreat() {
   return useMutation({
     mutationFn: async (threatId: string) =>
       apiClient<ThreatEvent>(`/threats/${threatId}/resolve`, { method: 'POST' }),
-    onSuccess: () => {
+    onSuccess: (threat) => {
       queryClient.invalidateQueries({ queryKey: ['threats'] });
-      toast.success('Threat marked resolved.');
+      toast.success('Threat marked resolved', { id: `resolved-${threat.id}` });
     },
     onError: (error: Error) => {
       toast.error(`Failed to resolve threat: ${error.message}`);

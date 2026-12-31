@@ -17,7 +17,7 @@ export function DemoBanner() {
         <FlaskConical className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         <span>
           <strong className="font-semibold">Demo with sample data.</strong> This copy is yours alone and is deleted
-          after {demo.idleMinutes ?? 30} minutes without use.
+          after {demo.idleMinutes ?? 30} minutes without use, or after 2 hours.
         </span>
       </p>
       <Button size="sm" variant="outline" className="h-7 gap-1.5 text-xs" onClick={() => send.mutate()} disabled={send.isPending}>

@@ -78,7 +78,19 @@
 
   /** Terminal-style console used by the PQC transcript. */
   .surface-console {
-    @apply rounded-card border border-border-strong bg-foreground text-canvas font-mono;
+    /* Always dark, in both themes, so its own light text colours stay readable. */
+    @apply rounded-card border border-border-strong font-mono;
+    background: hsl(214 45% 9%);
+    color: hsl(210 25% 88%);
+  }
+  .surface-console .console-muted { color: hsl(210 18% 70%); }
+  .surface-console .console-success { color: hsl(150 60% 62%); }
+  .surface-console .console-danger { color: hsl(4 90% 76%); }
+
+  /* A row's buttons stay in view while a wide table scrolls sideways. */
+  .action-cell {
+    @apply sticky right-0 bg-surface text-right;
+    box-shadow: inset 1px 0 0 hsl(var(--border));
   }
 
   /** Section heading shared by every page header. */

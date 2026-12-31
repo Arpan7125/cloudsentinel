@@ -43,7 +43,7 @@ export default function Overview() {
     <motion.div variants={pageVariants(reduced)} initial="initial" animate="animate" className="space-y-6">
       <PageHeader
         title="Security Overview"
-        subtitle="Live posture across ingested telemetry and connected integrations"
+        subtitle="Live posture across sessions, policies and ingested findings"
       />
 
       <motion.div
@@ -79,7 +79,7 @@ export default function Overview() {
           icon={BadgeCheck}
           accent="success"
           loading={statsLoading}
-          hint="Requires registered, attested workloads"
+          hint="Not available: no attestation client"
         />
         <StatCard
           id="stat-pqc-coverage"

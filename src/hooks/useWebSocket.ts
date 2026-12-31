@@ -93,10 +93,6 @@ const connect = async () => {
       if (msg) ws.send(msg);
     }
 
-    toast.success('Event stream connected', {
-      description: 'Receiving live updates from the platform.',
-      duration: 3000
-    });
   };
 
   ws.onclose = (event) => {
@@ -199,7 +195,9 @@ const connect = async () => {
 
         case 'THREAT_RESOLVED': {
           queryKeyInvalidateAll(['threats', 'overview']);
-          toast.success('Incident Resolved', {
+          // Same id as the toast of the click that caused it, so only one shows.
+          toast.success('Threat marked resolved', {
+            id: `resolved-${payload.id}`,
             description: `Threat "${payload.title}" is now marked resolved.`,
             duration: 3000
           });
@@ -208,10 +206,6 @@ const connect = async () => {
 
         case 'POLICY_VIOLATION': {
           queryKeyInvalidateAll(['zta-policies', 'overview', 'audit-logs']);
-          toast.warning('Policy violation', {
-            description: `${payload.violationCount} session${payload.violationCount === 1 ? '' : 's'} would be denied by "${payload.policyName}".`,
-            duration: 4000
-          });
           break;
         }
       }

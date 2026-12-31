@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard, ShieldAlert, Lock, BadgeCheck, KeyRound, ClipboardCheck,
@@ -40,14 +40,29 @@ export function Sidebar() {
   const location = useLocation();
   const reduced = useReducedMotion() ?? false;
 
-  // Escape dismisses the drawer.
+  const drawerRef = useRef<HTMLElement>(null);
+
+  // The open drawer holds keyboard focus; Escape dismisses it and gives focus back.
   useEffect(() => {
     if (!mobileNavOpen) return;
+    const opener = document.activeElement as HTMLElement | null;
+    const focusable = () => [...(drawerRef.current?.querySelectorAll<HTMLElement>('a[href], button') ?? [])];
+    focusable()[0]?.focus();
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setMobileNavOpen(false);
+      if (e.key !== 'Tab') return;
+      const items = focusable();
+      const edge = e.shiftKey ? items[0] : items[items.length - 1];
+      if (document.activeElement === edge || !drawerRef.current?.contains(document.activeElement)) {
+        e.preventDefault();
+        (e.shiftKey ? items[items.length - 1] : items[0])?.focus();
+      }
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      opener?.focus();
+    };
   }, [mobileNavOpen, setMobileNavOpen]);
 
   // Navigating dismisses the drawer.
@@ -174,6 +189,7 @@ export function Sidebar() {
             />
 
             <motion.aside
+              ref={drawerRef}
               role="dialog"
               aria-modal="true"
               aria-label="Navigation"

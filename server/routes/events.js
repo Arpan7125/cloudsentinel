@@ -38,7 +38,7 @@ const guardDutyEnvelope = z.object({
     type: z.string(),
     title: z.string().optional(),
     description: z.string().optional(),
-    // GuardDuty severity is a float from 0.1 to 8.9.
+    // GuardDuty severity is a float from 1.0 to 10.0.
     severity: z.number().min(0).max(10),
     accountId: z.string().optional(),
     resource: z.object({
@@ -71,11 +71,12 @@ const guardDutyEnvelope = z.object({
 });
 
 /**
- * Maps GuardDuty's 0.1-8.9 severity scale onto this platform's bands, using the
- * thresholds AWS documents. GuardDuty publishes no "critical" tier, so findings
- * never map to critical — inflating 8.9 to critical would misstate what AWS said.
+ * GuardDuty's documented bands: critical 9.0-10.0, high 7.0-8.9, medium
+ * 4.0-6.9, low below that.
+ * https://docs.aws.amazon.com/guardduty/latest/ug/guardduty_findings-severity.html
  */
 function mapGuardDutySeverity(severity) {
+  if (severity >= 9.0) return 'critical';
   if (severity >= 7.0) return 'high';
   if (severity >= 4.0) return 'medium';
   return 'low';
