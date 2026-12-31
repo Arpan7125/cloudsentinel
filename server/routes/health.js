@@ -1,16 +1,24 @@
 import { Router } from 'express';
 import { ApiResponse } from '../middleware/responseEnvelope.js';
 
-export function createHealthRoutes() {
+export function createHealthRoutes(db) {
   const router = Router();
 
   router.get('/health', (req, res) => {
-    res.json(ApiResponse.success({
-      status: 'ok',
+    // Asks the database, so "connected" is a result rather than a constant.
+    let database = 'connected';
+    try {
+      db?.prepare('SELECT 1 AS ok').get();
+    } catch {
+      database = 'unavailable';
+    }
+    const ok = database === 'connected';
+    res.status(ok ? 200 : 503).json(ApiResponse.success({
+      status: ok ? 'ok' : 'degraded',
       version: '1.0.0',
       uptime: process.uptime(),
       timestamp: new Date().toISOString(),
-      database: 'connected'
+      database
     }));
   });
 

@@ -22,13 +22,6 @@ export class PolicyRepository {
     return this.db.prepare("SELECT COUNT(*) as c FROM zta_policies WHERE status='enabled'").get().c;
   }
 
-  incrementViolations(id) {
-    this.db.prepare(`UPDATE zta_policies 
-      SET violations = violations + 1, last_evaluated = strftime('%Y-%m-%dT%H:%M:%fZ','now')
-      WHERE id=?`)
-      .run(id);
-  }
-
   updateStatus(id, status) {
     this.db.prepare('UPDATE zta_policies SET status=? WHERE id=?').run(status, id);
   }
@@ -49,7 +42,6 @@ export class PolicyRepository {
       lastEvaluated: row.last_evaluated,
       createdAt: row.created_at,
       ruleCount: row.rule_count,
-      violations: row.violations,
       regoPolicy: row.rego_policy,
     };
   }

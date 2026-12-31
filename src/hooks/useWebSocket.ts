@@ -3,6 +3,7 @@ import { useSecurityStore } from '@/store/useSecurityStore';
 import { queryClient } from '@/lib/queryClient';
 import { toast } from 'sonner';
 import { BASE_URL } from '@/lib/api-client';
+import { devLog } from '@/lib/devLog';
 
 let socket: WebSocket | null = null;
 let reconnectTimeout: ReturnType<typeof setTimeout> | null = null;
@@ -51,7 +52,7 @@ const connect = async () => {
     reconnectTimeout = null;
   }
 
-  console.log('[useWebSocket] Connecting to security event stream...');
+  devLog.log('[useWebSocket] Connecting to security event stream...');
   store.setWsStatus('reconnecting');
 
   // The server only accepts the stream for a signed-in session.
@@ -82,7 +83,7 @@ const connect = async () => {
 
   ws.onopen = () => {
     opened = true;
-    console.log('[useWebSocket] Event stream connected.');
+    devLog.log('[useWebSocket] Event stream connected.');
     store.setWsStatus('connected');
     autoReconnect = true;
 
@@ -92,14 +93,10 @@ const connect = async () => {
       if (msg) ws.send(msg);
     }
 
-    toast.success('Event stream connected', {
-      description: 'Receiving live updates from the platform.',
-      duration: 3000
-    });
   };
 
   ws.onclose = (event) => {
-    console.log('[useWebSocket] Connection closed.');
+    devLog.log('[useWebSocket] Connection closed.');
     socket = null;
     store.setWsStatus('disconnected');
 
@@ -110,7 +107,7 @@ const connect = async () => {
   };
 
   ws.onerror = (err) => {
-    console.error('[useWebSocket] Socket error:', err);
+    devLog.error('[useWebSocket] Socket error:', err);
   };
 
   ws.onmessage = (messageEvent) => {
@@ -120,7 +117,7 @@ const connect = async () => {
 
       // Handle system info setup message
       if (type === 'SYSTEM_INFO') {
-        console.log('[useWebSocket] System Info:', payload);
+        devLog.log('[useWebSocket] System Info:', payload);
         return;
       }
 
@@ -130,7 +127,7 @@ const connect = async () => {
         setTimeout(() => recentEventIds.delete(id), 5000);
       }
 
-      console.log(`[useWebSocket] Received broadcast: ${type}`, payload);
+      devLog.log(`[useWebSocket] Received broadcast: ${type}`, payload);
 
       // Map event types to TanStack Query invalidation keys
       switch (type) {
@@ -198,7 +195,9 @@ const connect = async () => {
 
         case 'THREAT_RESOLVED': {
           queryKeyInvalidateAll(['threats', 'overview']);
-          toast.success('Incident Resolved', {
+          // Same id as the toast of the click that caused it, so only one shows.
+          toast.success('Threat marked resolved', {
+            id: `resolved-${payload.id}`,
             description: `Threat "${payload.title}" is now marked resolved.`,
             duration: 3000
           });
@@ -207,15 +206,11 @@ const connect = async () => {
 
         case 'POLICY_VIOLATION': {
           queryKeyInvalidateAll(['zta-policies', 'overview', 'audit-logs']);
-          toast.warning('Policy violation', {
-            description: `${payload.violationCount} session${payload.violationCount === 1 ? '' : 's'} would be denied by "${payload.policyName}".`,
-            duration: 4000
-          });
           break;
         }
       }
     } catch (err) {
-      console.error('[useWebSocket] Message parsing error:', err);
+      devLog.error('[useWebSocket] Message parsing error:', err);
     }
   };
 };

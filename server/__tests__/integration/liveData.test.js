@@ -87,7 +87,6 @@ describe('Live data paths', () => {
     const policy = await request(app).post('/api/v1/policies').set(auth)
       .send({ name: 'Require MFA', description: 'Deny sessions without MFA', type: 'identity', ruleCount: 1 });
     expect(policy.status).toBe(201);
-    expect(policy.body.data.violations).toBe(0);
 
     const pqc = await request(app).post('/api/v1/pqc/inventory').set(auth).send({
       name: 'Customer API TLS', shortName: 'ML-KEM-768', type: 'kem', nistStatus: 'standardized',

@@ -22,7 +22,7 @@ export class ComplianceService {
     const existing = this.repo.findByControlId(fields.framework, fields.controlId);
     if (existing) {
       throw new ConflictError(
-        `Control ${existing.controlId} is already recorded for this framework. Update the existing assessment instead.`
+        `Control ${existing.controlId} is already recorded for this framework. Each control can be recorded once.`
       );
     }
     const control = this.repo.create({ id: randomBytes(8).toString('hex'), ...fields });

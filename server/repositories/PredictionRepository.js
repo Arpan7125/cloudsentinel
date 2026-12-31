@@ -24,6 +24,11 @@ export class PredictionRepository {
     );
   }
 
+  findById(id) {
+    const row = this.db.prepare('SELECT * FROM anomaly_predictions WHERE id=?').get(id);
+    return row ? this._parse(row) : null;
+  }
+
   updateOutcome(id, outcome) {
     this.db.prepare('UPDATE anomaly_predictions SET actual_outcome=? WHERE id=?').run(outcome, id);
   }

@@ -1,5 +1,5 @@
 import { initDb } from './db.js';
-import { eventBus, Events } from './eventBus.js';
+import { eventBus as defaultBus, Events } from './eventBus.js';
 import { ThreatRepository } from './repositories/ThreatRepository.js';
 import { SessionRepository } from './repositories/SessionRepository.js';
 import { WorkloadRepository } from './repositories/WorkloadRepository.js';
@@ -32,9 +32,14 @@ import { AnomalyEngine } from './engines/anomalyEngine.js';
 
 import { logger } from './middleware/logger.js';
 
-export async function createContainer(config = {}) {
+/**
+ * Builds the application's services. `db`, `eventBus` and `emailService` can be
+ * supplied to get a container isolated from the default one (the public demo
+ * builds one per visitor).
+ */
+export async function createContainer({ db: givenDb, eventBus = defaultBus, emailService: givenEmail, ...config } = {}) {
   // 1. Initialize SQLite Database
-  const db = await initDb();
+  const db = givenDb ?? await initDb();
 
   // 2. Repositories
   const repos = {
@@ -51,7 +56,7 @@ export async function createContainer(config = {}) {
 
   // 3. Leaf Services
   const auditService = new AuditService(repos.audit, eventBus);
-  const emailService = new EmailService(config);
+  const emailService = givenEmail ?? new EmailService(config);
 
   // 4. Engines. Constructed before the services that depend on them: several
   //    services delegate to an engine so that a capability's availability is
@@ -59,7 +64,7 @@ export async function createContainer(config = {}) {
   const engines = {
     zta: new ZtaEngine(repos, eventBus),
     pqc: new PqcEngine(repos, eventBus),
-    attestation: new AttestationEngine(repos, eventBus),
+    attestation: new AttestationEngine(),
     anomaly: new AnomalyEngine(repos, eventBus),
   };
 
@@ -70,7 +75,7 @@ export async function createContainer(config = {}) {
     workloads: new WorkloadService(repos.workloads, eventBus, auditService, engines.attestation),
     pqc: new PqcService(repos.pqc, engines.pqc, auditService),
     compliance: new ComplianceService(repos.compliance, auditService),
-    predictions: new PredictionService(repos.predictions, engines.anomaly, repos),
+    predictions: new PredictionService(repos.predictions, engines.anomaly, repos, auditService),
     policies: new PolicyService(repos.policies, repos.sessions, engines.zta, eventBus, auditService),
     attestation: new AttestationService(repos.attestation, eventBus, auditService, engines.attestation),
     overview: new OverviewService(repos, engines.attestation),

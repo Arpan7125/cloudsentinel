@@ -41,7 +41,7 @@ export function NotConfigured({
       </div>
 
       <div className="max-w-prose space-y-2">
-        <p className="text-sm font-semibold text-foreground">{title} is not connected</p>
+        <p className="text-sm font-semibold text-foreground">{title} is not available</p>
         <p className="text-xs leading-relaxed text-foreground-muted">{detail}</p>
       </div>
 

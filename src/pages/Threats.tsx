@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Search, RefreshCw, AlertTriangle, CheckCircle2, Server, X, Cloud, Globe2 } from 'lucide-react';
 import { motion, useReducedMotion, AnimatePresence } from 'framer-motion';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -62,6 +62,12 @@ export default function Threats() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [mapRange, setMapRange] = useState<TimeRange>('7d');
 
+  // The detail panel opens below the table, often out of view.
+  const detailRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (selectedId) detailRef.current?.scrollIntoView({ block: 'nearest', behavior: reduced ? 'auto' : 'smooth' });
+  }, [selectedId, reduced]);
+
   // The map shows incidents detected within the chosen window. Only those whose
   // source event carried coordinates can be drawn; the rest are counted below
   // the map rather than placed anywhere.
@@ -94,7 +100,7 @@ export default function Threats() {
     <motion.div variants={pageVariants(reduced)} initial="initial" animate="animate" className="space-y-6">
       <PageHeader
         title="Threat Intelligence"
-        subtitle={`${activeThreats.length} active incident${activeThreats.length === 1 ? '' : 's'} ingested from connected cloud sources`}
+        subtitle={`${activeThreats.length} active incident${activeThreats.length === 1 ? '' : 's'} ingested from cloud security findings`}
         actions={
           <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching} className="gap-1.5">
             <RefreshCw className={cn('h-3.5 w-3.5', isFetching && 'animate-spin')} aria-hidden="true" />
@@ -163,9 +169,9 @@ export default function Threats() {
         </div>
       </SectionCard>
 
-      <div className="grid gap-6 xl:grid-cols-4">
+      <div className="grid gap-6 2xl:grid-cols-4">
         <SectionCard
-          className="xl:col-span-1"
+          className="2xl:col-span-1"
           title="Severity distribution"
           description="Active incidents by severity"
           bodyClassName="flex flex-col items-center gap-5 py-6"
@@ -193,7 +199,7 @@ export default function Threats() {
         </SectionCard>
 
         <SectionCard
-          className="xl:col-span-3"
+          className="2xl:col-span-3"
           title="Incident log"
           description={`${filtered.length} matching incident${filtered.length === 1 ? '' : 's'}`}
           bodyClassName="p-0"
@@ -267,7 +273,7 @@ export default function Threats() {
                     <TableHead className="hidden md:table-cell">Source IP</TableHead>
                     <TableHead className="hidden lg:table-cell">Risk</TableHead>
                     <TableHead className="hidden lg:table-cell">Detected</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
+                    <TableHead className="action-cell">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -275,24 +281,19 @@ export default function Threats() {
                     <TableRow
                       key={threat.id}
                       onClick={() => setSelectedId(threat.id === selectedId ? null : threat.id)}
-                      tabIndex={0}
-                      role="button"
-                      aria-expanded={threat.id === selectedId}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          setSelectedId(threat.id === selectedId ? null : threat.id);
-                        }
-                      }}
                       className="cursor-pointer"
                     >
                       <TableCell>
-                        <p className="text-sm font-semibold text-foreground">{threat.title}</p>
+                        <button type="button" aria-expanded={threat.id === selectedId}
+                          className="text-left text-sm font-semibold text-foreground hover:underline">
+                          {threat.title}
+                        </button>
                         <p className="mt-0.5 flex items-center gap-1.5 text-xs text-foreground-muted">
                           <Cloud className="h-3 w-3" aria-hidden="true" />
                           {SOURCE_LABEL[threat.source] ?? threat.source}
-                          <span aria-hidden="true">·</span>
-                          {threat.category}
+                          {!threat.title.endsWith(threat.category) && (
+                            <><span aria-hidden="true">·</span> {threat.category}</>
+                          )}
                         </p>
                       </TableCell>
                       <TableCell><SeverityBadge severity={threat.severity} /></TableCell>
@@ -313,7 +314,7 @@ export default function Threats() {
                       <TableCell className="hidden font-mono text-xs text-foreground-muted lg:table-cell">
                         {formatRelativeTime(threat.detectedAt)}
                       </TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="action-cell">
                         {threat.status === 'active' && (
                           <Button
                             variant="outline"
@@ -342,6 +343,7 @@ export default function Threats() {
       <AnimatePresence>
         {selectedThreat && (
           <motion.div
+            ref={detailRef}
             variants={alertVariants(reduced)}
             initial="initial"
             animate="animate"

@@ -10,9 +10,10 @@ import {
 import { useAppStore } from '@/store/useAppStore';
 import { useWebSocket } from '@/hooks/useWebSocket';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
-import { useAlertRecipient, useSaveAlertRecipient } from '@/hooks/useApi';
+import { useAlertRecipient, useDemoStatus, useSaveAlertRecipient } from '@/hooks/useApi';
 import { BASE_URL } from '@/lib/api-client';
 import { ThemeToggle } from '@/components/layout/ThemeToggle';
+import { queryClient } from '@/lib/queryClient';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 
@@ -51,6 +52,7 @@ export function Header() {
   // The saved recipient comes from the server; the input is a draft until saved.
   const { data: recipient } = useAlertRecipient();
   const saveRecipient = useSaveAlertRecipient();
+  const { data: demo } = useDemoStatus();
   const [emailDraft, setEmailDraft] = useState('');
   useEffect(() => {
     setEmailDraft(recipient?.email ?? '');
@@ -85,6 +87,8 @@ export function Header() {
     }
     localStorage.removeItem('cs-token');
     localStorage.removeItem('cs-user');
+    // The next person to sign in must not be shown this account's data.
+    queryClient.clear();
     toast.success('Signed out.');
     navigate('/login');
   };
@@ -145,7 +149,9 @@ export function Header() {
             <DropdownMenuLabel className="text-xs font-bold text-foreground-subtle">
               Alert recipient
             </DropdownMenuLabel>
-            <form
+            {demo?.enabled ? (
+              <p className="px-2 pb-2 pt-1 text-xs text-foreground-muted">Alert emails are off in the demo.</p>
+            ) : <form
               className="flex gap-1.5 px-2 pb-2 pt-1"
               onSubmit={handleEmailSave}
               onClick={(e) => e.stopPropagation()}
@@ -169,7 +175,7 @@ export function Header() {
               >
                 Save
               </Button>
-            </form>
+            </form>}
           </DropdownMenuContent>
         </DropdownMenu>
 
