@@ -12,7 +12,11 @@ import { parseCloudEvent } from '../routes/events.js';
 import { DemoFullError } from './DemoSandboxes.js';
 import { LIVE_EVENTS } from './sampleData.js';
 
-const MAX_WRITES = 300;
+// Together these bound what one copy can store to about 800 KB.
+const MAX_WRITES = 100;
+const MAX_BODY = '8kb';
+// A token lasts 15 minutes and a copy 2 hours; the rest is for reconnecting.
+const MAX_REFRESHES = 100;
 const MAX_EVENTS = 25;
 
 const limiter = (max) => rateLimit({
@@ -59,6 +63,7 @@ export function createDemoApp(sandboxes, { trustProxy = 'loopback', limits = {} 
 
   app.use(requestId, helmetMiddleware, corsMiddleware, cookieParser());
   app.use('/api', limiter(limits.requestsPerMinute ?? 300));
+  app.use('/api', express.json({ limit: MAX_BODY }));
 
   app.get('/api/v1/demo/status', (req, res) => {
     res.json(ApiResponse.success({ enabled: true, idleMinutes: Math.round(sandboxes.limits.idleMs / 60_000) }));
@@ -126,16 +131,18 @@ export function createDemoApp(sandboxes, { trustProxy = 'loopback', limits = {} 
     const sandbox = sandboxes.get(sessionIdOf(req));
     if (!sandbox) return next();
 
-    if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && !/^\/v1\/auth\//i.test(req.path)) {
-      sandbox.writes += 1;
-      if (sandbox.writes > MAX_WRITES) {
+    const isLogout = /^\/v1\/auth\/logout\/?$/i.test(req.path);
+    if (!['GET', 'HEAD', 'OPTIONS'].includes(req.method) && !isLogout) {
+      const isAuth = /^\/v1\/auth\//i.test(req.path);
+      const used = isAuth ? (sandbox.refreshes += 1) : (sandbox.writes += 1);
+      if (used > (isAuth ? MAX_REFRESHES : MAX_WRITES)) {
         return res.status(429).json(ApiResponse.error(
           'This demo copy has reached its limit of changes. Sign out and start a new one.', 'ERR_RATE_LIMITED', 429
         ));
       }
     }
     sandbox.lastUsedAt = Date.now();
-    if (/^\/v1\/auth\/logout\/?$/i.test(req.path)) {
+    if (isLogout) {
       res.on('finish', () => sandboxes.dispose(sandbox.sid));
     }
     // Restore the full path; app.use strips the mount point.

@@ -2,6 +2,7 @@ import { parseCloudEvent } from '../../routes/events.js';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import request from 'supertest';
 import { createServer } from 'http';
+import { connect as connectSocket } from 'net';
 import WebSocket from 'ws';
 import { DemoSandboxes } from '../../demo/DemoSandboxes.js';
 import { createDemoApp } from '../../demo/app.js';
@@ -153,23 +154,51 @@ describe('Public demo', () => {
     expect((await request(demo.app).get('/api/v1/threats').set(auth)).status).toBe(401);
   });
 
-  it('limits copies per address and in total', async () => {
+  it('limits copies per address, replacing only idle ones', async () => {
     const { app, sandboxes } = build({ limits: { maxPerAddress: 2, maxSandboxes: 3 }, trustProxy: 1 });
     const first = await start(app, '192.0.2.1');
     await start(app, '192.0.2.1');
-    await start(app, '192.0.2.1');
-    expect(sandboxes.bySession.size).toBe(2);
-    expect((await request(app).get('/api/v1/threats').set(first.auth)).status).toBe(401);
+    expect((await start(app, '192.0.2.1')).res.status).toBe(503);
+    expect((await request(app).get('/api/v1/threats').set(first.auth)).status).toBe(200);
 
     await start(app, '192.0.2.2');
-    const refused = await start(app, '192.0.2.3');
-    expect(refused.res.status).toBe(503);
+    expect((await start(app, '192.0.2.3')).res.status).toBe(503);
+
+    sandboxes.bySession.values().next().value.lastUsedAt -= 3 * 60 * 1000;
+    expect((await start(app, '192.0.2.1')).res.status).toBe(201);
+    expect((await request(app).get('/api/v1/threats').set(first.auth)).status).toBe(401);
     expect(sandboxes.bySession.size).toBe(3);
+  });
+
+  it('counts a block of IPv6 addresses as one', async () => {
+    const { app } = build({ limits: { maxPerAddress: 1 }, trustProxy: 1 });
+    expect((await start(app, '2001:db8::1')).res.status).toBe(201);
+    expect((await start(app, '2001:db8::2')).res.status).toBe(503);
+    expect((await start(app, '2001:db8:ffff::1')).res.status).toBe(201);
+  });
+
+  it('refuses large bodies and limits token refreshes', async () => {
+    const { auth, cookie } = await start(demo.app);
+    const large = await request(demo.app).post('/api/v1/policies').set(auth)
+      .send({ name: 'Large', description: 'x', type: 'identity', regoPolicy: 'x'.repeat(9000) });
+    expect(large.status).toBe(413);
+
+    demo.sandboxes.bySession.values().next().value.refreshes = 100;
+    expect((await request(demo.app).post('/api/v1/auth/refresh').set('Cookie', cookie)).status).toBe(429);
+    expect((await request(demo.app).post('/api/v1/auth/logout').set(auth)).status).toBe(200);
+  });
+
+  it('answers malformed requests with a 4xx and ignores an oversized request id', async () => {
+    const { auth } = await start(demo.app);
+    const bad = await request(demo.app).post('/api/v1/policies').set(auth)
+      .set('Content-Type', 'application/json').set('X-Request-ID', 'x'.repeat(5000)).send('{');
+    expect(bad.status).toBe(400);
+    expect(bad.headers['x-request-id']).toHaveLength(36);
   });
 
   it('limits how many changes one copy accepts', async () => {
     const { auth } = await start(demo.app);
-    demo.sandboxes.bySession.values().next().value.writes = 300;
+    demo.sandboxes.bySession.values().next().value.writes = 100;
     const res = await request(demo.app).post('/api/v1/policies').set(auth)
       .send({ name: 'One too many', description: 'x', type: 'identity' });
     expect(res.status).toBe(429);
@@ -203,6 +232,27 @@ describe('Demo event stream', () => {
       if (ws.messages.length === 1) resolve(ws);
     });
     ws.on('error', reject);
+  });
+
+  it('survives a malformed upgrade request', async () => {
+    for (const target of ['//', '///', '/\\', 'http://[']) {
+      const reply = await new Promise((resolve, reject) => {
+        const socket = connectSocket(port, '127.0.0.1', () => {
+          socket.write(`GET ${target} HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n`);
+        });
+        socket.on('data', (d) => resolve(String(d)));
+        socket.on('error', reject);
+      });
+      expect(reply).toMatch(/^HTTP\/1\.1 404/);
+    }
+    expect((await request(demo.app).get('/api/v1/demo/status')).status).toBe(200);
+  });
+
+  it('limits connections per session', async () => {
+    const { res } = await start(demo.app);
+    const sockets = await Promise.all(Array.from({ length: 10 }, () => connect(res.body.data.token)));
+    await expect(connect(res.body.data.token)).rejects.toThrow('429');
+    sockets.forEach((ws) => ws.close());
   });
 
   it('delivers findings only to the visitor who sent them, and closes with the copy', async () => {

@@ -19,7 +19,14 @@ const SERVE_WEB = process.env.SERVE_WEB === 'true';
 // How many reverse proxies stand in front of this server. Each adds one entry
 // to X-Forwarded-For; trusting more than there are would let a visitor fake
 // their address.
-const TRUST_PROXY = Number(process.env.TRUST_PROXY_HOPS) || 'loopback';
+const TRUST_PROXY = trustedProxies(process.env.TRUST_PROXY_HOPS);
+
+function trustedProxies(hops) {
+  if (!hops) return 'loopback';
+  if (/^[1-9]$/.test(hops)) return Number(hops);
+  console.error('Fatal: TRUST_PROXY_HOPS must be a whole number from 1 to 9, or empty.');
+  process.exit(1);
+}
 
 /** Public demo: a private, temporary copy per visitor. Nothing is stored. */
 function startDemo() {

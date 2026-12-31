@@ -37,7 +37,9 @@ export const helmetMiddleware = helmet({
 });
 
 export function requestId(req, res, next) {
-  req.id = req.headers['x-request-id'] || uuidv4();
+  // Stored in the audit trail, so a caller's own id must be short and plain.
+  const given = req.headers['x-request-id'];
+  req.id = /^[\w-]{1,64}$/.test(given ?? '') ? given : uuidv4();
   res.setHeader('X-Request-ID', req.id);
   res.setHeader('X-API-Version', '1.0.0');
   next();

@@ -1,4 +1,5 @@
 import { randomBytes } from 'crypto';
+import { ipKeyGenerator } from 'express-rate-limit';
 import { createMemoryDb } from '../db.js';
 import { createEventBus } from '../eventBus.js';
 import { createContainer } from '../container.js';
@@ -13,7 +14,7 @@ export const DEMO_LIMITS = Object.freeze({
   maxPerAddress: 5,
   idleMs: 30 * MINUTE,
   maxAgeMs: 2 * 60 * MINUTE,
-  // A full demo only replaces a copy nobody has touched for this long.
+  // Only a copy nobody has touched for this long is replaced by a new one.
   replaceableAfterMs: 2 * MINUTE,
 });
 
@@ -24,8 +25,11 @@ const noEmail = {
   async sendThreatAlert() {},
 };
 
+/** One IPv6 customer holds a whole block of addresses, so those count as one. */
+const networkOf = (ip) => (ip ? ipKeyGenerator(ip) : 'unknown');
+
 export class DemoFullError extends Error {
-  constructor() { super('The demo is busy right now. Try again in a few minutes.'); this.name = 'DemoFullError'; }
+  constructor(message = 'The demo is busy right now. Try again in a few minutes.') { super(message); this.name = 'DemoFullError'; }
 }
 
 /**
@@ -85,10 +89,11 @@ export class DemoSandboxes {
         sid: session.id,
         container,
         user,
-        ipAddress,
+        network: networkOf(ipAddress),
         createdAt: now,
         lastUsedAt: now,
         writes: 0,
+        refreshes: 0,
         eventsSent: 0,
         app: createApp(container, {
           sessionValidator: (sid) => this.isActive(sid),
@@ -139,16 +144,21 @@ export class DemoSandboxes {
 
   #makeRoom(ipAddress) {
     const oldestFirst = [...this.bySession.values()].sort((a, b) => a.lastUsedAt - b.lastUsedAt);
+    const isIdle = (s) => Date.now() - s.lastUsedAt > this.limits.replaceableAfterMs;
 
-    // The same address opening many copies replaces its own oldest one.
-    const own = oldestFirst.filter((s) => s.ipAddress === ipAddress);
+    // One address replaces its own idle copies, never one in use: several
+    // people can share an address.
+    const own = oldestFirst.filter((s) => s.network === networkOf(ipAddress));
     if (own.length >= this.limits.maxPerAddress) {
+      if (!isIdle(own[0])) {
+        throw new DemoFullError('Too many demo copies are open from your network. Try again in a few minutes.');
+      }
       this.dispose(own[0].sid);
       return;
     }
 
     if (this.bySession.size + this.pending < this.limits.maxSandboxes) return;
-    const idle = oldestFirst.find((s) => Date.now() - s.lastUsedAt > this.limits.replaceableAfterMs);
+    const idle = oldestFirst.find(isIdle);
     if (!idle) throw new DemoFullError();
     this.dispose(idle.sid);
   }
