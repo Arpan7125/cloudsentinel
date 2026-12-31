@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ShieldCheck, ShieldAlert, RefreshCw, Users, Ban, X } from 'lucide-react';
 import { motion, useReducedMotion, AnimatePresence } from 'framer-motion';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { useSessions, useRevokeSession, useDevicePostureStatus } from '@/hooks/useApi';
+import { useSessions, useRevokeSession, useDevicePostureStatus, useDemoStatus } from '@/hooks/useApi';
+import { currentSessionId } from '@/lib/session';
 import { formatRelativeTime, cn } from '@/lib/utils';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { MetricValue } from '@/components/shared/NotConfigured';
@@ -25,7 +26,24 @@ export default function Sessions() {
   const { data: sessions, isLoading, isError, refetch, isFetching } = useSessions();
   const revoke = useRevokeSession();
   const { data: postureIntegration } = useDevicePostureStatus();
+  const { data: demo } = useDemoStatus();
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const ownId = currentSessionId();
+
+  // The detail panel opens below the table, often out of view.
+  const detailRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (selectedId) detailRef.current?.scrollIntoView({ block: 'nearest', behavior: reduced ? 'auto' : 'smooth' });
+  }, [selectedId, reduced]);
+
+  const handleRevoke = (id: string) => {
+    if (id === ownId && !window.confirm(
+      demo?.enabled
+        ? 'This is your own session. Revoking it signs you out and deletes your demo copy. Continue?'
+        : 'This is your own session. Revoking it signs you out. Continue?'
+    )) return;
+    revoke.mutate(id);
+  };
 
   const selectedSession = sessions?.find((s) => s.id === selectedId) ?? null;
 
@@ -101,6 +119,13 @@ export default function Sessions() {
         role="note"
       >
         <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+        {demo?.enabled ? (
+          <p className="leading-relaxed">
+            Your own session is real. The sessions of the “.sample” users are invented so there is something to
+            compare. All of them are scored by the same engine, which never counts a device or second factor it has no
+            report of, so your own score is low.
+          </p>
+        ) : (
         <p className="leading-relaxed">
           Sessions record only what the server can verify. MFA counts only when the sign-in included a valid
           authenticator code (set it up under Account security). Device posture — endpoint protection, disk
@@ -111,6 +136,7 @@ export default function Sessions() {
           . Until then an unverified device earns no device trust. Location stays empty because no geolocation
           service is connected.
         </p>
+        )}
       </div>
 
       <SectionCard
@@ -145,27 +171,22 @@ export default function Sessions() {
                   <TableHead className="hidden md:table-cell">Device</TableHead>
                   <TableHead className="hidden lg:table-cell">MFA</TableHead>
                   <TableHead className="hidden lg:table-cell">Location</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
+                  <TableHead className="action-cell">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {sessions.map((session) => (
                   <TableRow
                     key={session.id}
-                    tabIndex={0}
-                    role="button"
-                    aria-expanded={session.id === selectedId}
                     onClick={() => setSelectedId(session.id === selectedId ? null : session.id)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        setSelectedId(session.id === selectedId ? null : session.id);
-                      }
-                    }}
                     className="cursor-pointer"
                   >
                     <TableCell>
-                      <p className="text-sm font-semibold text-foreground">{session.username}</p>
+                      <button type="button" aria-expanded={session.id === selectedId}
+                        className="text-left text-sm font-semibold text-foreground hover:underline">
+                        {session.username}
+                      </button>
+                      {session.id === ownId && <span className="ml-2 text-xs text-foreground-muted">(you)</span>}
                       <p className="mt-0.5 font-mono text-xs text-foreground-muted">{session.ipAddress}</p>
                     </TableCell>
 
@@ -201,7 +222,7 @@ export default function Sessions() {
                       <MetricValue value={session.location} />
                     </TableCell>
 
-                    <TableCell className="text-right">
+                    <TableCell className="action-cell">
                       {session.status === 'active' && (
                         <Button
                           variant="outline"
@@ -210,7 +231,7 @@ export default function Sessions() {
                           disabled={revoke.isPending}
                           onClick={(e) => {
                             e.stopPropagation();
-                            revoke.mutate(session.id);
+                            handleRevoke(session.id);
                           }}
                         >
                           <Ban className="h-3.5 w-3.5" aria-hidden="true" />
@@ -229,6 +250,7 @@ export default function Sessions() {
       <AnimatePresence>
         {selectedSession && (
           <motion.div
+            ref={detailRef}
             variants={alertVariants(reduced)}
             initial="initial"
             animate="animate"

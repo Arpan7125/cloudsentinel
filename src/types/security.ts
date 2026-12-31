@@ -87,7 +87,6 @@ export interface ZtaPolicy {
   lastEvaluated: string;
   createdAt: string;
   ruleCount: number;
-  violations: number;
 }
 
 // ---- Attestation --------------------------------------------

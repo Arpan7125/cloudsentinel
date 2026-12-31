@@ -68,7 +68,7 @@ export default function ZtaPolicies() {
         title="Zero-Trust Policies"
         subtitle={
           policies
-            ? `${activeCount} of ${policies.length} polic${policies.length === 1 ? 'y' : 'ies'} enforced`
+            ? `${activeCount} of ${policies.length} polic${policies.length === 1 ? 'y' : 'ies'} enabled`
             : 'Loading policies…'
         }
         actions={
@@ -185,7 +185,7 @@ export default function ZtaPolicies() {
 
       <SectionCard
         title="Policy decision point"
-        description="How the trust score is computed — NIST SP 800-207"
+        description="How the trust score is computed. The formula and weights are this project's own, inspired by NIST SP 800-207"
         bodyClassName="grid gap-4 lg:grid-cols-2"
       >
         <div className="space-y-3 text-xs leading-relaxed text-foreground-muted">
@@ -197,9 +197,11 @@ export default function ZtaPolicies() {
             T = 0.30·Identity + 0.25·Device + 0.25·Behaviour + 0.20·Network
           </code>
           <p>
-            Identity decays with session age and is penalised for weak MFA. Device reflects EDR, disk
-            encryption and patch level. Behaviour drops to zero on impossible travel above 900 km/h.
-            Network scores by segment and IP reputation.
+            Identity decays with session age and loses points for missing MFA and for administrator accounts.
+            Device reflects endpoint protection, disk encryption and patch level. Behaviour loses points for
+            sign-ins outside working hours and drops to zero on travel above 900 km/h. Network scores by segment
+            and IP reputation. No location or reputation service is connected, so real sign-ins never report
+            travel speed or reputation; only sample sessions carry them.
           </p>
         </div>
 
@@ -220,10 +222,14 @@ export default function ZtaPolicies() {
             To test how a different trust threshold would affect access, use the policy evaluation tool on
             the Anomaly Detection page — it runs against your live sessions and lists which would be denied.
           </p>
+          <p className="mt-2 text-xs leading-relaxed text-foreground-muted">
+            The policies below are a register: enabling one records the decision, but CloudSentinel does not sit
+            in front of your network and does not block traffic itself.
+          </p>
         </div>
       </SectionCard>
 
-      <SectionCard title="Policy rules" description="Conditions evaluated at the policy decision point" bodyClassName="p-0">
+      <SectionCard title="Policy rules" description="Policies your team has recorded, and whether each is switched on" bodyClassName="p-0">
         {isLoading ? (
           <TableSkeleton rows={4} />
         ) : !policies || policies.length === 0 ? (
@@ -269,12 +275,8 @@ export default function ZtaPolicies() {
                         <dd className="mt-0.5 font-mono text-foreground">{policy.ruleCount}</dd>
                       </div>
                       <div>
-                        <dt className="metric-label">Mode</dt>
+                        <dt className="metric-label">Intended mode</dt>
                         <dd className="mt-0.5 font-mono capitalize text-foreground">{policy.enforcementMode}</dd>
-                      </div>
-                      <div>
-                        <dt className="metric-label">Violations</dt>
-                        <dd className="mt-0.5 font-mono text-foreground">{policy.violations}</dd>
                       </div>
                     </dl>
 
@@ -328,7 +330,7 @@ function PolicyForm({ onDone }: { onDone: () => void }) {
           ))}
         </select>
       </Field>
-      <Field id="policy-mode" label="Mode">
+      <Field id="policy-mode" label="Intended mode">
         <select id="policy-mode" className={fieldClass} value={form.enforcementMode}
           onChange={(e) => set('enforcementMode', e.target.value as PolicyCreateRequest['enforcementMode'])}>
           <option value="enforce">Enforce</option>

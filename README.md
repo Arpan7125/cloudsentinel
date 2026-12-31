@@ -5,6 +5,29 @@ React 19 + TypeScript + Vite on the front end, Express 5 + SQLite (sql.js) on th
 
 Academic / portfolio project.
 
+![Threats page of the demo, with sample incidents on a world map](docs/screenshot-threats.png)
+
+## Demo
+
+```bash
+npm install
+npm run build
+DEMO_MODE=true SERVE_WEB=true npm start
+```
+
+Open `http://localhost:3001` and press **Start the demo**. No account and no secrets
+are needed. In PowerShell, set the variables first with `$env:DEMO_MODE='true'` and
+`$env:SERVE_WEB='true'`.
+
+Each visitor gets a private copy of the application: its own in-memory database, event
+stream and scoring engines, filled with sample data and deleted after 30 minutes without
+use or after 2 hours. A shared account would have shown visitors each other's IP
+addresses on the Sessions page and let them sign each other out.
+
+The incidents are sample GuardDuty and Security Command Center findings, marked
+`[SAMPLE]`, that go through the same parser as real ones. Sample users end in `.sample`.
+Passwords, two-factor setup, Google sign-in and email are off in the demo.
+
 ## What is actually implemented
 
 This table is the contract. Nothing in the UI reports a value it did not compute,
@@ -13,19 +36,20 @@ and nothing reports a security verdict without a real verification behind it.
 | Capability | Status | How |
 | --- | --- | --- |
 | **Post-quantum cryptography** | **Real** | ML-KEM-768 (FIPS 203) and ML-DSA-65 (FIPS 204) executed in-process via [`@noble/post-quantum`](https://github.com/paulmillr/noble-post-quantum). The PQC page runs a genuine keygen → encapsulate → decapsulate and a sign/verify with a tampered-message negative control, and reports the measured byte sizes and timings. |
-| **Zero-Trust trust scoring** | **Real** | `T = 0.30·Identity + 0.25·Device + 0.25·Behaviour + 0.20·Network`, computed from each session's stored attributes and re-evaluated every 30 s. Every sign-in opens a session; revoking it or signing out invalidates its tokens immediately. Drives the posture cards and the policy evaluation tool. |
+| **Zero-Trust trust scoring** | **Real** | `T = 0.30·Identity + 0.25·Device + 0.25·Behaviour + 0.20·Network`, computed from each session's stored attributes and re-evaluated every 30 s. The formula and weights are this project's own. No location or IP-reputation service is connected, so for real sign-ins those two inputs stay neutral. Every sign-in opens a session; revoking it or signing out invalidates its tokens immediately. Drives the posture cards and the policy evaluation tool. |
 | **Two-factor authentication** | **Real, opt-in per account** | TOTP (RFC 6238) implemented on `node:crypto` and checked against the RFC test vectors. Secrets are stored AES-256-GCM encrypted; used codes cannot be replayed. Set up under *Account security*. A session counts as MFA-verified only if its sign-in included a valid code. |
 | **Device posture** | **Real, opt-in** | `scripts/device-posture-agent.mjs` reads Windows' own status — antivirus/endpoint protection (Security Center), BitLocker on the system drive, days since the last update — and reports it to `POST /api/v1/device-posture` with `DEVICE_POSTURE_SECRET`. Reports apply only to the user's sessions from the same machine. Unreadable values count as unverified. |
 | **Cloud event ingestion** | **Real, opt-in** | `POST /api/v1/events/cloud` parses AWS GuardDuty Findings (via EventBridge) and GCP Pub/Sub push messages. Unrecognised payloads are rejected with 400. Requires `CLOUD_EVENTS_SECRET`; returns 503 until set. |
 | **Anomaly detection** | **Real heuristic** — not ML | Documented rules with fixed weights over live sessions and threats. There is no trained model, no training set, and therefore no precision/recall/F1 — computing those needs ground-truth labels this platform does not have. |
 | **Threat map** | **Real** | World map on the Threats page plotting ingested incidents at the coordinates their source event reported (GuardDuty remote-IP geolocation). Incidents without coordinates are counted, never placed. Country outlines are bundled (Natural Earth via `world-atlas`), so it works offline. |
+| **Policies** | **A register** | Policies can be recorded, switched on and off, and a trust threshold can be tried against live sessions. CloudSentinel is not in front of any network and blocks nothing. |
 | **Audit trail** | **Real** | Append-only SQLite table with request-ID correlation. Not cryptographically signed. |
-| **Alert email** | **Real** | Nodemailer. With no SMTP host configured, mail goes to an Ethereal test inbox and the UI says so. |
-| **TEE remote attestation** | **Honest placeholder** | Verifying an enclave quote needs attesting hardware (Intel SGX/TDX, AMD SEV-SNP) and a reachable Intel PCS / AMD KDS endpoint. Neither exists in a local demo, so the Attestation and Workloads pages render "not connected" and name the variables that would enable it. They never render a pass/fail. |
+| **Alert email** | **Real** | Nodemailer. With no SMTP host configured, mail goes to an Ethereal test inbox and the server log has the link. |
+| **TEE remote attestation** | **Honest placeholder** | Verifying an enclave quote needs attesting hardware (Intel SGX/TDX, AMD SEV-SNP) and a reachable Intel PCS / AMD KDS endpoint. This build has neither, so the Attestation and Workloads pages say it is not available. They never render a pass/fail. |
 
 ### Empty by default
 
-The database ships with **no sample data**. A first run creates the schema and one
+Outside demo mode, the database ships with **no sample data**. A first run creates the schema and one
 administrator account from `ADMIN_PASSWORD`, and nothing else. Every page starts in
 a real empty state and fills in only from genuine ingestion or a real engine run.
 
@@ -53,8 +77,7 @@ To re-create the database from scratch, delete `cloudsential.db` and restart.
 ## Optional integrations
 
 Each is off unless its variables are set, and each reports its own availability
-through `GET /api/v1/events/status`, `GET /api/v1/attestation/status` and
-`GET /api/v1/device-posture/status`.
+through `GET /api/v1/events/status` and `GET /api/v1/device-posture/status`.
 
 **Two-factor authentication** — no configuration needed. Sign in, open the account
 menu → *Account security*, add the key to an authenticator app, and confirm a code.
@@ -77,11 +100,6 @@ running, the system drive is BitLocker-encrypted, and the last update is at most
 the `X-CloudSentinel-Token` header. See [CLOUD_INTEGRATION.md](CLOUD_INTEGRATION.md)
 for the EventBridge and Pub/Sub setup.
 
-**TEE attestation** — set `ATTESTATION_PROVIDER` and `ATTESTATION_PROVIDER_URL`. Note
-that this build ships no provider client: with the URL set, the engine reports that
-fact rather than attempting the exchange. Wiring a real PCS/KDS client is the
-remaining work for this capability.
-
 ## Running in production
 
 ```bash
@@ -90,8 +108,8 @@ npm run build
 npm start
 ```
 
-`npm start` sets `NODE_ENV=production` and serves the built dashboard (`dist/`)
-from the API server, so the app, `/api` and the `/ws` event stream share one
+`npm start` sets `NODE_ENV=production` and `SERVE_WEB=true`, so the API server
+also serves the built dashboard (`dist/`), so the app, `/api` and the `/ws` event stream share one
 origin and the refresh-token cookie works without the Vite proxy. It listens on
 `PORT` (default 3001). In production the auth cookies are marked `Secure`, so
 browsers only send them over HTTPS (or to `http://localhost`): put the server
@@ -134,15 +152,13 @@ Caddy needs only `cloudsentinel.example.com { reverse_proxy 127.0.0.1:3001 }`.
   cookies are `Secure` and `HttpOnly`, so sign-in only works over HTTPS (or on
   `localhost`). Serving the app on plain HTTP to other machines will look like
   "signed out on every reload".
-- **`trust proxy`.** Set `TRUST_PROXY` so Express takes the client address from
-  `X-Forwarded-For`; rate limiting and the audit log depend on it. The default,
-  `loopback`, suits a proxy on the same host. For a proxy in another container
-  or host, set its address or subnet (`TRUST_PROXY=172.16.0.0/12`) or the number
-  of proxies in front (`TRUST_PROXY=1`). Do not set `true` unless every request
-  really arrives through your proxy: clients could then fake their address.
+- **`trust proxy`.** Set `TRUST_PROXY_HOPS` to the number of reverse proxies in
+  front of the server (usually `1`) so Express takes the client address from
+  `X-Forwarded-For`; rate limiting and the audit log depend on it. Unset, only a
+  proxy on loopback is trusted. A number higher than the real count lets clients
+  fake their address; lower makes every visitor share the proxy's.
 - **Host header.** Pass the original `Host` through (as above). The API accepts
-  credentialed requests from the origin it is served on; a dashboard on any other
-  origin must be listed in `CORS_ORIGINS` (comma-separated).
+  credentialed requests from the origin it is served on.
 - **Google sign-in.** Set `GOOGLE_REDIRECT_URI` to the public HTTPS address,
   for example `https://cloudsentinel.example.com/api/v1/auth/google/callback`,
   and add exactly that URI to the OAuth client's *Authorized redirect URIs* in
@@ -214,8 +230,7 @@ docker compose start
 All colour, radius, shadow, spacing and typography values live in
 [`src/styles/tokens.css`](src/styles/tokens.css); `tailwind.config.ts` maps its scales
 onto those variables and defines no literal values of its own. Every token pair used
-for text clears WCAG AA in both themes (lowest measured 4.84:1; secondary text is
-8.9:1 in light and 10.6:1 in dark).
+for text is meant to clear WCAG AA (4.5:1) in both themes; the lowest measured is 4.66:1.
 
 The design is tuned for projection: light theme by default (switchable in the
 header), Atkinson Hyperlegible Next and Mono bundled with the app so it renders

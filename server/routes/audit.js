@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { ApiResponse } from '../middleware/responseEnvelope.js';
+import { queryInt } from '../lib/queryInt.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 
 export function createAuditRoutes(auditService) {
@@ -12,7 +13,7 @@ export function createAuditRoutes(auditService) {
       const filters = {
         actor: req.query.actor,
         action: req.query.action,
-        limit: parseInt(req.query.limit || '100')
+        limit: queryInt(req.query.limit, { fallback: 100, max: 500 })
       };
       const result = auditService.findAll(filters);
       res.json(ApiResponse.success(result));

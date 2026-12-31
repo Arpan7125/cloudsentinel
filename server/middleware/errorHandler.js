@@ -17,8 +17,10 @@ export class ForbiddenError extends Error { constructor(m) { super(m); this.name
 // handler if it declares four parameters. The lint config allows it by name.
 export function errorHandler(err, req, res, next) {
   const mapped = ERROR_MAP[err.name];
-  const status = mapped?.status ?? 500;
-  const code   = mapped?.code   ?? 'ERR_INTERNAL';
+  // Express marks malformed JSON, oversized bodies and bad URLs with a 4xx status.
+  const clientError = err.status >= 400 && err.status < 500 ? err.status : null;
+  const status = mapped?.status ?? clientError ?? 500;
+  const code   = mapped?.code   ?? (clientError ? 'ERR_BAD_REQUEST' : 'ERR_INTERNAL');
 
   if (status >= 500) {
     logger.error(err.message, { stack: err.stack, requestId: req.id, path: req.path });

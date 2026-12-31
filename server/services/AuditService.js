@@ -27,7 +27,7 @@ export class AuditService {
 
   findAll(filters) {
     const items = this.repo.findAll(filters);
-    const total = this.repo.countTotal();
+    const total = this.repo.count(filters);
     return { items, total };
   }
 }

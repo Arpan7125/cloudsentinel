@@ -19,5 +19,11 @@ export const Events = Object.freeze({
 
 class EventBus extends EventEmitter {}
 
-export const eventBus = new EventBus();
-eventBus.setMaxListeners(30); // engines + WS + email + audit per event type
+/** A separate bus, so that two containers in one process do not hear each other. */
+export function createEventBus() {
+  const bus = new EventBus();
+  bus.setMaxListeners(30); // engines + WS + email + audit per event type
+  return bus;
+}
+
+export const eventBus = createEventBus();

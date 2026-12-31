@@ -3,9 +3,9 @@ import cookieParser from 'cookie-parser';
 import { requestId, helmetMiddleware, corsMiddleware } from './middleware/security.js';
 import { httpLogger } from './middleware/logger.js';
 import { auditContext } from './middleware/auditMiddleware.js';
+import { ApiResponse } from './middleware/responseEnvelope.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { setSessionValidator } from './middleware/auth.js';
-import { frontendMiddleware } from './middleware/frontend.js';
 
 import { createHealthRoutes } from './routes/health.js';
 import { createAuthRoutes } from './routes/auth.js';
@@ -24,33 +24,21 @@ import { createAuditRoutes } from './routes/audit.js';
 import { createDevicePostureRoutes } from './routes/devicePosture.js';
 
 /**
- * Express `trust proxy` from TRUST_PROXY. Defaults to loopback: the Vite
- * dev/preview server proxies /api from there and sets X-Forwarded-For, so
- * req.ip is the real client address instead of the proxy's. Behind a reverse
- * proxy on another host (or a Docker network), set TRUST_PROXY to its address
- * or subnet, or to a hop count such as 1.
+ * @param options.sessionValidator decides whether a token's session is live;
+ *   defaults to this container's own sessions.
+ * @param options.trustProxy Express "trust proxy" setting.
  */
-export function trustProxySetting(value = process.env.TRUST_PROXY) {
-  if (value === undefined || value.trim() === '') return 'loopback';
-  const v = value.trim();
-  if (v === 'true') return true;
-  if (v === 'false') return false;
-  if (/^\d+$/.test(v)) return Number(v);
-  return v.split(',').map((s) => s.trim()).filter(Boolean);
-}
-
-/**
- * @param container  services and engines from createContainer()
- * @param options.frontendDir  when set, also serve the built dashboard from
- *   this folder (production: npm start and the Docker image)
- */
-export function createApp(container, { frontendDir } = {}) {
+export function createApp(container, { sessionValidator, trustProxy = 'loopback' } = {}) {
   const app = express();
 
-  app.set('trust proxy', trustProxySetting());
+  // The Vite dev/preview server proxies /api from loopback and sets
+  // X-Forwarded-For, so trust it from there only: req.ip is then the real
+  // client address instead of the proxy's. Behind a hosting provider's proxy,
+  // server.js passes the number of hops from TRUST_PROXY_HOPS instead.
+  app.set('trust proxy', trustProxy);
 
   // A token is only honoured while its login session is active.
-  setSessionValidator((sessionId) => container.services.sessions.isActive(sessionId));
+  setSessionValidator(sessionValidator ?? ((sessionId) => container.services.sessions.isActive(sessionId)));
 
   // Standard middleware
   app.use(requestId);
@@ -61,11 +49,14 @@ export function createApp(container, { frontendDir } = {}) {
   app.use(express.json());
   app.use(auditContext);
 
+  // Tells the sign-in page this is not the public demo (see demo/app.js).
+  app.get('/api/v1/demo/status', (req, res) => res.json(ApiResponse.success({ enabled: false })));
+
   // Health and Spec Routes
-  app.use('/api/v1', createHealthRoutes());
+  app.use('/api/v1', createHealthRoutes(container.db));
 
   // Domain API Routes
-  app.use('/api/v1/auth', createAuthRoutes(container.services.audit, container.services.sessions, container.services.mfa, container.services.account, container.services.google));
+  app.use('/api/v1/auth', createAuthRoutes(container.services.audit, container.services.sessions, container.services.mfa, container.services.account, container.services.google, container.db));
   app.use('/api/v1/overview', createOverviewRoutes(container.services.overview));
   app.use('/api/v1/threats', createThreatRoutes(container.services.threats));
   app.use('/api/v1/sessions', createSessionRoutes(container.services.sessions));
@@ -79,8 +70,6 @@ export function createApp(container, { frontendDir } = {}) {
   app.use('/api/v1/config', createConfigRoutes(container.emailService));
   app.use('/api/v1/audit', createAuditRoutes(container.services.audit));
   app.use('/api/v1/device-posture', createDevicePostureRoutes(container.services.sessions));
-
-  if (frontendDir) app.use(frontendMiddleware(frontendDir));
 
   // Central error handling middleware
   app.use(errorHandler);

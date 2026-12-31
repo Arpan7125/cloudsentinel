@@ -76,7 +76,7 @@ export function ThreatMap({
     <svg
       viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
       className="h-auto w-full"
-      role="img"
+      role="group"
       aria-label={`World map with ${markers.length} incident${markers.length === 1 ? '' : 's'} at their reported locations`}
     >
       <path d={path(graticule) ?? ''} fill="none" stroke="hsl(var(--border))" strokeWidth={0.5} opacity={0.6} />

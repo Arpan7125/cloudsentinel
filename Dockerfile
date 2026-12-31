@@ -24,6 +24,7 @@ RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
 # ---- 3. Runtime -------------------------------------------------------------
 FROM node:${NODE_VERSION}-alpine AS runtime
 ENV NODE_ENV=production \
+    SERVE_WEB=true \
     PORT=3001 \
     CLOUDSENTINEL_DB_PATH=/data/cloudsential.db \
     CLOUDSENTINEL_BACKUP_DIR=/data/backups

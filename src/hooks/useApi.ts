@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '@/lib/api-client';
+import { useSecurityStore } from '@/store/useSecurityStore';
 import { toast } from 'sonner';
 import type {
   ThreatEvent,
@@ -158,6 +159,22 @@ export function useOutcomeTally() {
   });
 }
 
+/** Records whether a finding matched what the analyst found. */
+export function useReviewFinding() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, outcome }: { id: string; outcome: AnomalyFinding['actualOutcome'] }) =>
+      apiClient<AnomalyFinding>(`/predictions/${id}/outcome`, { method: 'POST', body: JSON.stringify({ outcome }) }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['predictions'] });
+      queryClient.invalidateQueries({ queryKey: ['prediction-outcomes'] });
+    },
+    onError: (error: Error) => {
+      toast.error(`Could not save the review: ${error.message}`);
+    },
+  });
+}
+
 /** Live heuristic assessment, with the components that produced the score. */
 export function useHeuristicAssessment() {
   return useQuery({
@@ -216,6 +233,34 @@ export function useDevicePostureStatus() {
 }
 
 /** The saved alert recipient, or null if none is configured. */
+/** Whether this server is the public demo (sample data, one private copy per visitor). */
+export function useDemoStatus() {
+  return useQuery({
+    queryKey: ['demo', 'status'],
+    queryFn: () => apiClient<{ enabled: boolean; idleMinutes?: number }>('/demo/status'),
+    staleTime: Infinity,
+    retry: 2,
+  });
+}
+
+/** Asks the demo server to send the next sample cloud finding. */
+export function useSendSampleEvent() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    // The threat itself arrives, and is announced, over the event stream.
+    mutationFn: () => apiClient<{ title: string }>('/demo/event', { method: 'POST' }),
+    onSuccess: ({ title }) => {
+      if (useSecurityStore.getState().wsStatus === 'connected') return;
+      queryClient.invalidateQueries({ queryKey: ['threats'] });
+      queryClient.invalidateQueries({ queryKey: ['overview'] });
+      toast.info(`Finding received: ${title}`, { description: 'The live event stream is disconnected.' });
+    },
+    onError: (error: Error) => {
+      toast.error(error.message);
+    },
+  });
+}
+
 export function useAlertRecipient() {
   return useQuery({
     queryKey: ['config', 'alert-recipient'],
@@ -514,9 +559,9 @@ export function useResolveThreat() {
   return useMutation({
     mutationFn: async (threatId: string) =>
       apiClient<ThreatEvent>(`/threats/${threatId}/resolve`, { method: 'POST' }),
-    onSuccess: () => {
+    onSuccess: (threat) => {
       queryClient.invalidateQueries({ queryKey: ['threats'] });
-      toast.success('Threat marked resolved.');
+      toast.success('Threat marked resolved', { id: `resolved-${threat.id}` });
     },
     onError: (error: Error) => {
       toast.error(`Failed to resolve threat: ${error.message}`);

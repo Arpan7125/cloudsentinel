@@ -1,3 +1,5 @@
+import { randomBytes } from 'crypto';
+
 export class ThreatRepository {
   constructor(db) { this.db = db; }
 
@@ -24,23 +26,20 @@ export class ThreatRepository {
    */
   insert(threat) {
     const stmt = this.db.prepare(`
-      INSERT INTO threats (title,description,severity,status,source_ip,destination_ip,protocol,category,mitre_tactic,risk_score,lat,lng,region,country,trust_score,source,target_workload,affected_resources)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
-    const info = stmt.run(
+      INSERT INTO threats (id,title,description,severity,status,source_ip,destination_ip,protocol,category,mitre_tactic,risk_score,lat,lng,region,country,trust_score,source,target_workload,affected_resources,detected_at)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
+    const id = randomBytes(8).toString('hex');
+    stmt.run(
+      id,
       threat.title, threat.description, threat.severity, threat.status ?? 'active',
       threat.sourceIp ?? null, threat.destinationIp ?? null, threat.protocol ?? null, threat.category,
       threat.mitreTactic ?? null, threat.riskScore ?? null,
       threat.lat ?? null, threat.lng ?? null, threat.region ?? null, threat.country ?? null,
       threat.trustScore ?? null, threat.source ?? 'manual', threat.targetWorkload ?? null,
-      JSON.stringify(threat.affectedResources ?? [])
+      JSON.stringify(threat.affectedResources ?? []),
+      threat.detectedAt ?? new Date().toISOString()
     );
-    // lastInsertRowid is SQLite's integer rowid, not the hex `id` column, so
-    // look the id up through it. (It used to read as 0 because every write
-    // re-exported the database, which reset it, so the fallback always ran.)
-    const id = info.lastInsertRowid
-      ? this.db.prepare('SELECT id FROM threats WHERE rowid = ?').get(info.lastInsertRowid)?.id
-      : undefined;
-    return this.findById(id ?? this._lastId());
+    return this.findById(id);
   }
 
   /** Counts by severity for the active set — backs the real severity donut. */
@@ -108,10 +107,6 @@ export class ThreatRepository {
       rows.push({ date: dateStr, ...counts });
     }
     return rows;
-  }
-
-  _lastId() {
-    return this.db.prepare("SELECT id FROM threats ORDER BY rowid DESC LIMIT 1").get()?.id;
   }
 
   _parse(row) {

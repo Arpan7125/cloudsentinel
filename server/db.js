@@ -255,17 +255,26 @@ export function flushDb() {
 
 // sql.js Database wrapper object to expose a consistent synchronous API similar to better-sqlite3
 class SqlJsDatabaseWrapper {
-  constructor(dbInstance) {
+  /** `persist: false` keeps the database in memory only (see createMemoryDb). */
+  constructor(dbInstance, { persist = true } = {}) {
     this.db = dbInstance;
+    this.persist = persist;
+  }
+
+  save() {
+    if (this.persist) saveDb();
+  }
+
+  close() {
+    this.db.close();
   }
 
   run(sql, params = []) {
     this.db.run(sql, params);
-    saveDb();
-    return {
-      lastInsertRowid: this.db.exec("SELECT last_insert_rowid()")[0]?.values[0][0] ?? 0,
-      changes: this.db.exec("SELECT changes()")[0]?.values[0][0] ?? 0
-    };
+    // Read before saving: exporting the database resets this counter.
+    const changes = this.db.getRowsModified();
+    this.save();
+    return { changes };
   }
 
   prepare(sql) {
@@ -273,23 +282,23 @@ class SqlJsDatabaseWrapper {
     return {
       all: (...params) => {
         const stmt = db.prepare(sql);
-        stmt.bind(params);
-        const rows = [];
-        while (stmt.step()) {
-          rows.push(stmt.getAsObject());
+        try {
+          stmt.bind(params);
+          const rows = [];
+          while (stmt.step()) rows.push(stmt.getAsObject());
+          return rows;
+        } finally {
+          stmt.free();
         }
-        stmt.free();
-        return rows;
       },
       get: (...params) => {
         const stmt = db.prepare(sql);
-        stmt.bind(params);
-        let row = null;
-        if (stmt.step()) {
-          row = stmt.getAsObject();
+        try {
+          stmt.bind(params);
+          return stmt.step() ? stmt.getAsObject() : null;
+        } finally {
+          stmt.free();
         }
-        stmt.free();
-        return row;
       },
       run: (...params) => {
         return this.run(sql, params);
@@ -299,7 +308,7 @@ class SqlJsDatabaseWrapper {
 
   exec(sql) {
     this.db.run(sql);
-    saveDb();
+    this.save();
   }
 
   export() {
@@ -327,14 +336,16 @@ const COLUMN_MIGRATIONS = [
   ['users', 'google_email', 'TEXT'],
 ];
 
-function migrate(dbInstance) {
+// `save: false` (in-memory demo databases) only silences the log lines; the
+// caller decides when to save, using the returned "changed" flag.
+function migrate(dbInstance, { save = true } = {}) {
   let changed = false;
   for (const [table, column, type] of COLUMN_MIGRATIONS) {
     const info = dbInstance.exec(`PRAGMA table_info(${table})`)[0];
     const columns = info ? info.values.map((row) => row[1]) : [];
     if (!columns.includes(column)) {
       dbInstance.run(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
-      console.log(`[DB] Migration: added ${table}.${column}`);
+      if (save) console.log(`[DB] Migration: added ${table}.${column}`);
       changed = true;
     }
   }
@@ -352,6 +363,18 @@ function migrate(dbInstance) {
   // NULLs in a unique index, so unlinked users are unaffected.
   dbInstance.run('CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google_sub ON users(google_sub)');
   return changed;
+}
+
+/**
+ * A new, empty database held in memory and never written to disk. The public
+ * demo gives one to each visitor (see demo/DemoSandboxes.js).
+ */
+export async function createMemoryDb() {
+  const SQL = await initSqlJs();
+  const dbInstance = new SQL.Database();
+  dbInstance.run(SCHEMA_SQL);
+  migrate(dbInstance, { save: false });
+  return new SqlJsDatabaseWrapper(dbInstance, { persist: false });
 }
 
 let _db = null;

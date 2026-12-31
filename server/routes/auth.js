@@ -10,7 +10,6 @@ import {
   signToken, signRefreshToken, verifyToken, verifyRefreshToken, requireAuth, accessSecret, isSessionActive,
 } from '../middleware/auth.js';
 import { GoogleAuthError } from '../services/GoogleAuthService.js';
-import { getDb } from '../db.js';
 
 // Short-lived cookies for the Google round trip, scoped to these routes.
 // The first carries state/PKCE/nonce to the callback, so it must be SameSite=Lax:
@@ -41,7 +40,7 @@ function readCookie(typ, value) {
   }
 }
 
-export function createAuthRoutes(auditService, sessionService, mfaService, accountService, googleService) {
+export function createAuthRoutes(auditService, sessionService, mfaService, accountService, googleService, db) {
   const router = Router();
 
   /**
@@ -111,7 +110,6 @@ export function createAuthRoutes(auditService, sessionService, mfaService, accou
   router.post('/login', loginLimiter, validate(loginSchema), async (req, res, next) => {
     const { username, password, code } = req.body;
     try {
-      const db = getDb();
       const user = db.prepare('SELECT * FROM users WHERE username=?').get(username);
       
       if (!user || !(await bcrypt.compare(password, user.password_hash))) {
@@ -303,7 +301,7 @@ export function createAuthRoutes(auditService, sessionService, mfaService, accou
       }
 
       if (flow.mode === 'link') {
-        const user = getDb().prepare('SELECT id, username FROM users WHERE id=?').get(flow.uid);
+        const user = db.prepare('SELECT id, username FROM users WHERE id=?').get(flow.uid);
         if (!user || !isSessionActive(flow.sid)) return back('link', 'expired');
         try {
           googleService.link(user.id, identity, { actor: user.username, ipAddress: req.ip, requestId: req.id });
@@ -338,7 +336,7 @@ export function createAuthRoutes(auditService, sessionService, mfaService, accou
   router.post('/google/complete', loginLimiter, validate(googleCompleteSchema), (req, res, next) => {
     try {
       const pending = readCookie('google-pending', req.cookies[PENDING_COOKIE]);
-      const user = pending && getDb().prepare('SELECT * FROM users WHERE id=?').get(pending.uid);
+      const user = pending && db.prepare('SELECT * FROM users WHERE id=?').get(pending.uid);
       // The link may have been removed in the meantime.
       if (!user || user.google_sub !== pending.sub) {
         res.clearCookie(PENDING_COOKIE, { ...cookieBase(), sameSite: 'strict' });

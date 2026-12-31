@@ -73,7 +73,7 @@ export default function AuditLog() {
               type="text"
               value={actorInput}
               onChange={(e) => setActorInput(e.target.value)}
-              placeholder="admin, ingest:aws-guardduty…"
+              placeholder="admin, aws-guardduty…"
               className="w-full rounded-md border border-border bg-surface-sunken px-3 py-2 text-xs text-foreground placeholder:text-foreground-subtle focus-visible:border-primary focus-visible:outline-none"
             />
           </div>
@@ -85,7 +85,7 @@ export default function AuditLog() {
               type="text"
               value={actionInput}
               onChange={(e) => setActionInput(e.target.value)}
-              placeholder="LOGIN, POLICY_SIMULATED…"
+              placeholder="login, policy…"
               className="w-full rounded-md border border-border bg-surface-sunken px-3 py-2 text-xs text-foreground placeholder:text-foreground-subtle focus-visible:border-primary focus-visible:outline-none"
             />
           </div>

@@ -15,9 +15,11 @@ services:
       PORT: "3001"
       CLOUDSENTINEL_DB_PATH: /data/cloudsential.db
       CLOUDSENTINEL_BACKUP_DIR: /data/backups
-      # Behind a reverse proxy on the Docker network, trust its address range
-      # so rate limiting and the audit log see the real client IP.
-      # TRUST_PROXY: 172.16.0.0/12
+      # Serve the built dashboard from the same address as the API.
+      SERVE_WEB: "true"
+      # Number of reverse proxies in front (usually 1), so rate limiting and
+      # the audit log see the real client IP instead of the proxy's.
+      # TRUST_PROXY_HOPS: "1"
     ports:
       # Bound to loopback: put an HTTPS reverse proxy in front (see README).
       - "127.0.0.1:3001:3001"

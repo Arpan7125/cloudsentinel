@@ -149,7 +149,7 @@ export default function Workloads() {
                   <TableHead>Attestation</TableHead>
                   <TableHead className="hidden md:table-cell">Measurement</TableHead>
                   <TableHead className="hidden lg:table-cell">Last verified</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
+                  <TableHead className="action-cell">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -197,7 +197,7 @@ export default function Workloads() {
                       {workload.lastAttested ? formatRelativeTime(workload.lastAttested) : 'Never'}
                     </TableCell>
 
-                    <TableCell className="text-right">
+                    <TableCell className="action-cell">
                       <Button
                         variant="outline"
                         size="sm"

@@ -1,9 +1,9 @@
 name: CI
 
 on:
-  pull_request:
   push:
     branches: [main]
+  pull_request:
 
 permissions:
   contents: read
@@ -14,40 +14,37 @@ concurrency:
 
 jobs:
   check:
-    name: Test, lint, type-check, build
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
-
-      - name: Install
-        run: npm ci --no-audit --no-fund
-
+      - run: npm ci
+      - run: npm run lint
       # The test setup creates its own throwaway database and random secrets,
       # so no repository secrets are needed.
-      - name: Test
-        run: npx vitest run
-
-      - name: Lint
-        run: npx eslint server src scripts
-
+      - run: npm test
       - name: Type-check
         run: npx tsc -b --noEmit
-
-      - name: Build
-        run: npm run build
+      - run: npm run build
+      - run: npm audit --audit-level=high
+      - name: Start the built demo and use it
+        run: |
+          DEMO_MODE=true SERVE_WEB=true PORT=3999 node server.js &
+          for i in $(seq 1 30); do curl -sf localhost:3999/api/v1/health && break; sleep 1; done
+          curl -sf localhost:3999/ | grep -q CloudSentinel
+          TOKEN=$(curl -sf -X POST localhost:3999/api/v1/demo/start | node -pe 'JSON.parse(require("fs").readFileSync(0)).data.token')
+          curl -sf -H "Authorization: Bearer $TOKEN" localhost:3999/api/v1/threats | grep -q SAMPLE
 
   docker:
     name: Docker image builds
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: docker/setup-buildx-action@v3
       - name: Build image
         uses: docker/build-push-action@v6

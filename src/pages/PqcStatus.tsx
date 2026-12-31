@@ -134,13 +134,13 @@ export default function PqcStatus() {
             aria-label="Cryptographic operation transcript"
           >
             {!result && !handshake.isPending && (
-              <p className="flex h-full items-center justify-center text-center text-xs text-canvas/60">
+              <p className="flex h-full items-center justify-center text-center text-xs console-muted">
                 No operations run yet. Press “Run ML-KEM + ML-DSA” to execute the primitives.
               </p>
             )}
 
             {handshake.isPending && (
-              <p className="text-xs text-canvas/60">Executing key encapsulation and signature…</p>
+              <p className="text-xs console-muted">Executing key encapsulation and signature…</p>
             )}
 
             <AnimatePresence>
@@ -153,9 +153,8 @@ export default function PqcStatus() {
                   transition={{ delay: reduced ? 0 : idx * 0.05 }}
                   className={cn(
                     'text-xs leading-relaxed',
-                    line.level === 'success' && 'font-semibold text-success',
-                    line.level === 'error' && 'font-semibold text-danger',
-                    line.level === 'info' && 'text-canvas/80'
+                    line.level === 'success' && 'font-semibold console-success',
+                    line.level === 'error' && 'font-semibold console-danger'
                   )}
                 >
                   {line.text}
@@ -232,7 +231,7 @@ export default function PqcStatus() {
       {/* Operator-registered migration tracking. Empty unless they add entries. */}
       <SectionCard
         title="Migration inventory"
-        description="Services you have registered for tracking. This list is not pre-populated."
+        description="Services recorded here to track their move to post-quantum algorithms."
         bodyClassName="p-0"
       >
         {inventoryLoading ? (
@@ -253,7 +252,7 @@ export default function PqcStatus() {
                   <TableHead>Target algorithm</TableHead>
                   <TableHead>Deployment status</TableHead>
                   <TableHead>Progress</TableHead>
-                  <TableHead className="text-right">Update</TableHead>
+                  <TableHead className="action-cell">Update</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -346,7 +345,7 @@ function PqcInventoryRow({ svc }: { svc: PQCService }) {
           <span className="text-xs text-foreground-muted">%</span>
         </div>
       </TableCell>
-      <TableCell className="text-right">
+      <TableCell className="action-cell">
         <Button
           variant="outline"
           size="sm"
