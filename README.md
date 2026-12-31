@@ -9,6 +9,11 @@ Academic / portfolio project.
 
 ## Demo
 
+**[Open the live demo](https://cloudsentinel-demo-gdf1.onrender.com)**. It sleeps when nobody uses it, so the first load
+can take a minute.
+
+To run it yourself:
+
 ```bash
 npm install
 npm run build
@@ -27,6 +32,9 @@ addresses on the Sessions page and let them sign each other out.
 The incidents are sample GuardDuty and Security Command Center findings, marked
 `[SAMPLE]`, that go through the same parser as real ones. Sample users end in `.sample`.
 Passwords, two-factor setup, Google sign-in and email are off in the demo.
+
+Behind a reverse proxy, set `TRUST_PROXY_HOPS` to the number of proxies. On Render that is
+`3`: your own session on the Sessions page then shows your real address.
 
 ## What is actually implemented
 
