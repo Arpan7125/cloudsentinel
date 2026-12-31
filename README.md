@@ -108,6 +108,122 @@ running, the system drive is BitLocker-encrypted, and the last update is at most
 the `X-CloudSentinel-Token` header. See [CLOUD_INTEGRATION.md](CLOUD_INTEGRATION.md)
 for the EventBridge and Pub/Sub setup.
 
+## Running in production
+
+```bash
+npm ci
+npm run build
+npm start
+```
+
+`npm start` sets `NODE_ENV=production` and `SERVE_WEB=true`, so the API server
+also serves the built dashboard (`dist/`). The app, `/api` and the `/ws` event stream share one
+origin and the refresh-token cookie works without the Vite proxy. It listens on
+`PORT` (default 3001). In production the auth cookies are marked `Secure`, so
+browsers only send them over HTTPS (or to `http://localhost`): put the server
+behind an HTTPS reverse proxy, as below.
+
+With `DEMO_MODE=true` nothing is saved or backed up, and the server also runs on
+a host with a read-only disk (it then logs to the console only).
+
+### Docker
+
+```bash
+cp .env.example .env    # set JWT_SECRET, JWT_REFRESH_SECRET, ADMIN_PASSWORD
+docker compose up -d --build
+```
+
+The image is multi-stage (build, production dependencies, runtime), runs as the
+unprivileged `node` user, and checks `GET /api/v1/health` every 30 seconds.
+Secrets are read from `.env` at run time and are never copied into the image
+(`.dockerignore` excludes `.env`, databases and backups). The database and its
+backups live on the `cloudsentinel-data` volume at `/data`. The compose file
+publishes the port on `127.0.0.1` only, for a reverse proxy on the same host.
+
+### HTTPS behind a reverse proxy
+
+Terminate TLS at a reverse proxy (Caddy, nginx, Traefik) and forward to the app.
+Forward WebSocket upgrades for `/ws` as well as normal requests. With nginx:
+
+```nginx
+location / {
+    proxy_pass http://127.0.0.1:3001;
+    proxy_http_version 1.1;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection "upgrade";
+}
+```
+
+Caddy needs only `cloudsentinel.example.com { reverse_proxy 127.0.0.1:3001 }`.
+
+- **Secure cookies.** With `NODE_ENV=production` the refresh and Google sign-in
+  cookies are `Secure` and `HttpOnly`, so sign-in only works over HTTPS (or on
+  `localhost`). Serving the app on plain HTTP to other machines will look like
+  "signed out on every reload".
+- **`trust proxy`.** Set `TRUST_PROXY_HOPS` to the number of reverse proxies in
+  front of the server (usually `1`) so Express takes the client address from
+  `X-Forwarded-For`; rate limiting and the audit log depend on it. Unset, only a
+  proxy on loopback is trusted. A number higher than the real count lets clients
+  fake their address; lower makes every visitor share the proxy's.
+- **Host header.** Pass the original `Host` through (as above). The API accepts
+  credentialed requests from the origin it is served on.
+- **Google sign-in.** Set `GOOGLE_REDIRECT_URI` to the public HTTPS address,
+  for example `https://cloudsentinel.example.com/api/v1/auth/google/callback`,
+  and add exactly that URI to the OAuth client's *Authorized redirect URIs* in
+  Google Cloud Console.
+
+## Database, saving and backups
+
+The database is SQLite (sql.js), held in memory and saved to
+`cloudsential.db` (or `CLOUDSENTINEL_DB_PATH`). Writes are batched: the file is
+written at most once per `CLOUDSENTINEL_DB_SAVE_DELAY_MS` (default 1000 ms)
+rather than after every statement, and reads are always served from memory.
+Each save is atomic (written to a temporary file, flushed, then renamed over the
+database), so a crash or power cut leaves either the previous file or the new
+one, never a half-written database. On `Ctrl+C`, `docker stop` or any other
+SIGINT/SIGTERM the server stops accepting requests, finishes those in flight,
+and writes pending changes before it exits. Only a hard kill (`kill -9`, power
+loss) can lose the last second of writes.
+
+**Backups.** While the server runs, it copies the database into `backups/`
+whenever the newest backup is more than a day old (checked at start-up and then
+hourly), keeping the newest seven. `npm run backup` takes one on demand; it is
+safe while the server is running. Backup files are named
+`cloudsential-<UTC timestamp>.db` and the folder is git-ignored.
+
+| Variable | Default | |
+| --- | --- | --- |
+| `CLOUDSENTINEL_BACKUP_DIR` | `./backups` (`/data/backups` in Docker) | Where backups go |
+| `CLOUDSENTINEL_BACKUP_KEEP` | `7` | How many to keep |
+| `CLOUDSENTINEL_BACKUP_INTERVAL_HOURS` | `24` | `0` turns scheduled backups off |
+
+Copy the backups folder off the machine as well; a backup on the same disk does
+not survive losing the disk.
+
+**Restoring a backup.**
+
+1. Stop the server (`Ctrl+C`, or `docker compose stop`). It must be stopped:
+   a running server would overwrite the restored file with its in-memory copy.
+2. Keep the current file in case you need it:
+   `mv cloudsential.db cloudsential.db.before-restore`
+3. Copy the backup into place:
+   `cp backups/cloudsential-20261113T030000000Z.db cloudsential.db`
+4. Start the server again. Sessions issued after the backup was taken are gone,
+   so users sign in again.
+
+In Docker, the files are on the volume:
+
+```bash
+docker compose stop
+docker compose run --rm --entrypoint sh cloudsentinel -c \
+  "ls /data/backups && cp /data/cloudsential.db /data/cloudsential.db.before-restore \
+   && cp /data/backups/cloudsential-20261113T030000000Z.db /data/cloudsential.db"
+docker compose start
+```
+
 ## Scripts
 
 | Command | Purpose |
@@ -117,6 +233,8 @@ for the EventBridge and Pub/Sub setup.
 | `npm run type-check` | `tsc --noEmit` |
 | `npm run test` | Vitest (unit + integration) |
 | `npm run build` | Production build |
+| `npm start` | Serve the built app and API together (production) |
+| `npm run backup` | Back up the database now |
 
 ## Design system
 

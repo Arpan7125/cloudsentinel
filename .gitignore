@@ -33,3 +33,6 @@ dist-ssr
 
 # Local tool state
 .serena/
+
+# Database backups (npm run backup and the scheduled backup)
+backups/

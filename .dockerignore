@@ -1,0 +1,18 @@
+# Never send secrets, local data or build output into the build context.
+.env
+.env.*
+!.env.example
+*.db
+*.db.*
+backups
+logs
+node_modules
+dist
+.git
+.github
+.claude
+.serena
+.vscode
+.idea
+coverage
+*.log

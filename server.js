@@ -9,6 +9,9 @@ import { createApp } from './server/app.js';
 import { initWebSocket } from './server/websocket.js';
 import { startEngines } from './server/engines/index.js';
 import { logger } from './server/middleware/logger.js';
+import { flushDb, getDb } from './server/db.js';
+import { scheduleBackups } from './server/lib/backup.js';
+import { installShutdownHandlers } from './server/lib/shutdown.js';
 import { withWeb } from './server/web.js';
 import { DemoSandboxes } from './server/demo/DemoSandboxes.js';
 import { createDemoApp } from './server/demo/app.js';
@@ -75,16 +78,43 @@ async function startServer() {
     const app = createApp(container, { trustProxy: TRUST_PROXY });
     const httpServer = createServer(SERVE_WEB ? withWeb(app) : app);
 
-    // 3. Attach WebSocket Server
+    // 3. Attach WebSocket Server. Upgraded sockets leave the HTTP server's
+    // connection tracking, so keep our own list to close them on shutdown.
+    const upgradedSockets = new Set();
+    httpServer.on('upgrade', (_req, socket) => {
+      upgradedSockets.add(socket);
+      socket.once('close', () => upgradedSockets.delete(socket));
+    });
     initWebSocket(httpServer, container);
 
-    // 4. Start background engines
+    // 4. Start background engines and the backup schedule
     startEngines(container);
+    const stopBackups = scheduleBackups({ exportDb: () => getDb().export(), log: logger });
+
+    // A clean stop (Ctrl+C, docker stop) finishes in-flight requests and
+    // writes any database changes still waiting in the save window.
+    installShutdownHandlers({
+      log: logger,
+      steps: [
+        ['stop engines', () => Object.values(container.engines).forEach((e) => e.stop?.())],
+        ['stop backups', stopBackups],
+        ['close server', () => new Promise((resolve) => {
+          httpServer.close(() => resolve());
+          // Idle keep-alive sockets and open WebSockets would hold close()
+          // open. Requests in flight get a few seconds to finish.
+          httpServer.closeIdleConnections();
+          for (const socket of upgradedSockets) socket.destroy();
+          setTimeout(() => httpServer.closeAllConnections(), 3000).unref();
+        })],
+        ['flush database', () => { flushDb(); }],
+      ],
+    });
 
     // 5. Start Listening
     httpServer.listen(PORT, () => {
       logger.info(`[Server] Core API listening on port ${PORT}`);
       logger.info(`[Server] Mount point: http://localhost:${PORT}/api/v1`);
+      if (SERVE_WEB) logger.info(`[Server] Dashboard: http://localhost:${PORT}/`);
     });
 
   } catch (err) {
