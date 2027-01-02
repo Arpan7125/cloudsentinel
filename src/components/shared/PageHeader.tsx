@@ -20,7 +20,7 @@ export function PageHeader({
   return (
     <header className={cn('flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between', className)}>
       <div className="min-w-0 space-y-1">
-        <h2 className="page-title">{title}</h2>
+        <h1 className="page-title">{title}</h1>
         {subtitle && <p className="page-subtitle">{subtitle}</p>}
       </div>
       {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
@@ -50,15 +50,15 @@ export function SectionCard({
   return (
     <section className={cn('surface-card overflow-hidden', className)}>
       {(title || actions) && (
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border px-5 py-4">
+        <div className="flex flex-wrap items-start justify-between gap-3 px-5 pt-5">
           <div className="min-w-0 space-y-0.5">
-            {title && <h3 className="text-sm font-semibold text-foreground">{title}</h3>}
-            {description && <p className="text-xs text-foreground-muted">{description}</p>}
+            {title && <h2 className="text-base font-semibold text-foreground">{title}</h2>}
+            {description && <p className="text-sm text-foreground-muted">{description}</p>}
           </div>
           {actions && <div className="flex items-center gap-2">{actions}</div>}
         </div>
       )}
-      <div className={cn('p-5', bodyClassName)}>{children}</div>
+      <div className={cn('p-5', bodyClassName, bodyClassName === 'p-0' && 'pt-4')}>{children}</div>
     </section>
   );
 }

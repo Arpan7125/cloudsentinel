@@ -55,7 +55,7 @@ export default function Workloads() {
       className="space-y-6"
     >
       <PageHeader
-        title="TEE Workloads"
+        title="Workloads"
         subtitle="Confidential-computing workloads registered with this platform"
         actions={
           <Button
@@ -75,29 +75,23 @@ export default function Workloads() {
         variants={listVariants(reduced)}
         initial="initial"
         animate="animate"
-        className="grid gap-4 sm:grid-cols-3"
+        className="stat-row sm:grid-cols-3"
       >
         <StatCard
           title="Registered workloads"
           value={total}
-          icon={Cpu}
-          accent="primary"
           loading={isLoading}
           hint="Workloads added to the inventory"
         />
         <StatCard
           title="Attested"
           value={attested}
-          icon={ShieldCheck}
-          accent="success"
           loading={isLoading}
           hint={attestationAvailable ? 'Attestation health of 80% or more' : 'Requires an attestation provider'}
         />
         <StatCard
           title="Integrity failures"
           value={failing}
-          icon={ShieldAlert}
-          accent="danger"
           loading={isLoading}
           hint={attestationAvailable ? 'Attestation health below 50%' : 'Requires an attestation provider'}
         />

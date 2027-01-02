@@ -48,6 +48,13 @@ export default {
         danger: { DEFAULT: withAlpha('--danger'), soft: withAlpha('--danger-soft') },
         info: { DEFAULT: withAlpha('--info'), soft: withAlpha('--info-soft') },
         neutral: { DEFAULT: withAlpha('--neutral'), soft: withAlpha('--neutral-soft') },
+        sky: { DEFAULT: withAlpha('--sky'), ink: withAlpha('--sky-ink'), muted: withAlpha('--sky-muted') },
+        part: {
+          identity: withAlpha('--part-identity'),
+          device: withAlpha('--part-device'),
+          behaviour: withAlpha('--part-behaviour'),
+          network: withAlpha('--part-network'),
+        },
         severity: {
           critical: withAlpha('--severity-critical'),
           'critical-soft': withAlpha('--severity-critical-soft'),
@@ -83,9 +90,6 @@ export default {
         card: 'var(--shadow-card)',
         raised: 'var(--shadow-raised)',
         overlay: 'var(--shadow-overlay)',
-      },
-      backdropBlur: {
-        glass: 'var(--glass-blur)',
       },
       transitionTimingFunction: {
         standard: 'var(--ease-standard)',

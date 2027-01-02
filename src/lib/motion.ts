@@ -13,7 +13,7 @@ import type { Transition, Variants } from 'framer-motion';
  * one of these.
  */
 
-export const EASE_OUT = [0.16, 1, 0.3, 1] as const;
+export const EASE_OUT = [0.22, 1, 0.36, 1] as const;
 export const EASE_STANDARD = [0.4, 0, 0.2, 1] as const;
 
 export const DURATION = {

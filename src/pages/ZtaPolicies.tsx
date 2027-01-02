@@ -15,7 +15,9 @@ import { CreatePanel, Field } from '@/components/shared/FormControls';
 import { fieldClass } from '@/lib/formStyles';
 import type { PolicyCreateRequest } from '@/types/api';
 import { cn } from '@/lib/utils';
-import { pageVariants, listVariants, cardVariants } from '@/lib/motion';
+import { TrustBar, TrustParts } from '@/components/shared/TrustBar';
+import { pointsOf } from '@/lib/trust';
+import { pageVariants } from '@/lib/motion';
 import type { PolicyType, PolicyStatus } from '@/types/security';
 
 const typeConfig: Record<PolicyType, { label: string; icon: React.ElementType; tone: string }> = {
@@ -55,17 +57,14 @@ export default function ZtaPolicies() {
   const activeCount = policies ? policies.filter((p) => p.status === 'enabled').length : null;
   const hasSessions = (posture?.sessionCount ?? 0) > 0;
 
-  const subScores = [
-    { key: 'identity', label: 'Identity', icon: User, value: posture?.identity ?? null },
-    { key: 'device', label: 'Device', icon: Monitor, value: posture?.device ?? null },
-    { key: 'behavior', label: 'Behaviour', icon: Activity, value: posture?.behavior ?? null },
-    { key: 'network', label: 'Network', icon: Network, value: posture?.network ?? null },
-  ] as const;
+  const points = posture && posture.identity !== null && posture.device !== null && posture.behavior !== null && posture.network !== null
+    ? pointsOf({ identity: posture.identity, device: posture.device, behavior: posture.behavior, network: posture.network })
+    : null;
 
   return (
     <motion.div variants={pageVariants(reduced)} initial="initial" animate="animate" className="space-y-6">
       <PageHeader
-        title="Zero-Trust Policies"
+        title="Policies"
         subtitle={
           policies
             ? `${activeCount} of ${policies.length} polic${policies.length === 1 ? 'y' : 'ies'} enabled`
@@ -85,87 +84,24 @@ export default function ZtaPolicies() {
         {(close) => <PolicyForm onDone={close} />}
       </CreatePanel>
 
-      <div className="grid gap-6 xl:grid-cols-4">
-        <SectionCard
-          className="xl:col-span-1"
-          title="Mean trust score"
-          description="Across active sessions"
-          bodyClassName="flex flex-col items-center gap-4 py-6"
-        >
-          {postureLoading ? (
-            <Skeleton className="h-32 w-32 rounded-full" />
-          ) : (
-            <>
-              <div className="relative flex h-32 w-32 items-center justify-center">
-                <svg className="absolute h-full w-full -rotate-90" viewBox="0 0 100 100" aria-hidden="true">
-                  <circle cx="50" cy="50" r="40" fill="none" stroke="hsl(var(--border))" strokeWidth="8" />
-                  {/* Drawn only when there are sessions to average. */}
-                  {posture?.total !== null && posture?.total !== undefined && (
-                    <circle
-                      cx="50"
-                      cy="50"
-                      r="40"
-                      fill="none"
-                      stroke={posture.total >= 75 ? 'hsl(var(--success))' : 'hsl(var(--warning))'}
-                      strokeWidth="8"
-                      strokeLinecap="round"
-                      strokeDasharray="251"
-                      strokeDashoffset={251 - (251 * posture.total) / 100}
-                      className="transition-all duration-slow ease-out"
-                    />
-                  )}
-                </svg>
-                <p className="metric-value text-3xl">
-                  <MetricValue value={posture?.total ?? null} />
-                </p>
-              </div>
-
-              <p className="text-center text-xs text-foreground-muted">
-                {hasSessions
-                  ? `Averaged over ${posture!.sessionCount} active session${posture!.sessionCount === 1 ? '' : 's'}`
-                  : 'No active sessions to score'}
-              </p>
-            </>
-          )}
-        </SectionCard>
-
-        <motion.div
-          variants={listVariants(reduced)}
-          initial="initial"
-          animate="animate"
-          className="grid grid-cols-2 gap-4 sm:grid-cols-4 xl:col-span-3"
-        >
-          {subScores.map(({ key, label, icon: Icon, value }) => (
-            <motion.div key={key} variants={cardVariants(reduced)} className="surface-card flex flex-col gap-3 p-4">
-              <div className="flex items-start justify-between gap-2">
-                <p className="metric-label">{label}</p>
-                <Icon className="h-4 w-4 shrink-0 text-foreground-subtle" aria-hidden="true" />
-              </div>
-
-              <p
-                className={cn(
-                  'metric-value',
-                  value === null ? '' : value >= 80 ? 'text-success' : value >= 60 ? 'text-warning' : 'text-danger'
-                )}
-              >
-                <MetricValue value={value} suffix={value === null ? '' : '%'} />
-              </p>
-
-              <div className="h-1.5 overflow-hidden rounded-full bg-surface-sunken">
-                {value !== null && (
-                  <div
-                    className={cn(
-                      'h-full rounded-full transition-all duration-slow ease-out',
-                      value >= 80 ? 'bg-success' : value >= 60 ? 'bg-warning' : 'bg-danger'
-                    )}
-                    style={{ width: `${value}%` }}
-                  />
-                )}
-              </div>
-            </motion.div>
-          ))}
-        </motion.div>
-      </div>
+      <SectionCard
+        title="Mean trust score"
+        description={
+          hasSessions
+            ? `Averaged over ${posture!.sessionCount} active session${posture!.sessionCount === 1 ? '' : 's'}. The tick marks the high-risk line.`
+            : 'No active sessions to score'
+        }
+      >
+        {postureLoading ? (
+          <Skeleton className="h-24" />
+        ) : (
+          <div className="grid items-center gap-x-10 gap-y-5 md:grid-cols-[auto_minmax(0,1fr)_16rem]">
+            <p className="metric-value text-5xl"><MetricValue value={posture?.total ?? null} /></p>
+            {points && <TrustBar points={points} className="h-4" />}
+            {points && <TrustParts points={points} />}
+          </div>
+        )}
+      </SectionCard>
 
       {/*
         An empty state, not a "not connected" state. The scoring engine is real

@@ -5,6 +5,8 @@ React 19 + TypeScript + Vite on the front end, Express 5 + SQLite (sql.js) on th
 
 Academic / portfolio project.
 
+![Start page: a sign-in with a trust score of 64 on a 3D balance, against the high-risk line of 60](docs/screenshot-start.png)
+
 ![Threats page of the demo, with sample incidents on a world map](docs/screenshot-threats.png)
 
 ## Demo
@@ -242,6 +244,17 @@ All colour, radius, shadow, spacing and typography values live in
 [`src/styles/tokens.css`](src/styles/tokens.css); `tailwind.config.ts` maps its scales
 onto those variables and defines no literal values of its own. Every token pair used
 for text is meant to clear WCAG AA (4.5:1) in both themes; the lowest measured is 4.66:1.
+
+The signature is the balance on the start page and the Sessions page
+([`src/three/balance.ts`](src/three/balance.ts), drawn with three.js). Each coloured
+weight is one part of the trust score, and its volume is in proportion to the points
+that part adds; the iron weight is the high-risk line of 60. The tilt shows which side
+is heavier, but is softened so that large differences still fit. The start page scores
+its made-up sign-in with [`server/lib/trustScore.js`](server/lib/trustScore.js), the same
+file the server uses. The scene loads after the text, draws only while something moves,
+stands still under `prefers-reduced-motion`, and is replaced by plain numbers on a data
+saver or without WebGL 2. three.js is MIT-licensed; its licence is in
+[`public/three-LICENSE.txt`](public/three-LICENSE.txt).
 
 The design is tuned for projection: light theme by default (switchable in the
 header), Atkinson Hyperlegible Next and Mono bundled with the app so it renders

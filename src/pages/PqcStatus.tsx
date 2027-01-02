@@ -41,7 +41,7 @@ export default function PqcStatus() {
   return (
     <motion.div variants={pageVariants(reduced)} initial="initial" animate="animate" className="space-y-6">
       <PageHeader
-        title="Post-Quantum Cryptography"
+        title="Post-quantum cryptography"
         subtitle="NIST-standardised primitives executed in-process, with measured sizes and timings"
         actions={
           <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching} className="gap-1.5">

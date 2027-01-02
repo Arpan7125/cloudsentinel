@@ -54,7 +54,7 @@ export default function AuditLog() {
   return (
     <motion.div variants={pageVariants(reduced)} initial="initial" animate="animate" className="space-y-6">
       <PageHeader
-        title="Audit Trail"
+        title="Audit log"
         subtitle="Append-only record of administrator and system actions, correlated by request ID"
         actions={
           <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching} className="gap-1.5">

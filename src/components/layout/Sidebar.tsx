@@ -2,26 +2,27 @@ import { useEffect, useRef } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard, ShieldAlert, Lock, BadgeCheck, KeyRound, ClipboardCheck,
-  ChevronLeft, Shield, Users, Cpu, Brain, History, X,
+  ChevronLeft, Users, Cpu, Brain, History, X,
 } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { useAppStore } from '@/store/useAppStore';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { BalanceMark } from '@/components/shared/BalanceMark';
 import { DURATION, EASE_OUT } from '@/lib/motion';
 
 const navItems = [
   { to: '/overview', label: 'Overview', icon: LayoutDashboard },
   { to: '/threats', label: 'Threats', icon: ShieldAlert },
-  { to: '/zta-policies', label: 'ZTA Policies', icon: Lock },
+  { to: '/zta-policies', label: 'Policies', icon: Lock },
   { to: '/attestation', label: 'Attestation', icon: BadgeCheck },
   { to: '/sessions', label: 'Sessions', icon: Users },
-  { to: '/workloads', label: 'TEE Workloads', icon: Cpu },
-  { to: '/pqc-status', label: 'PQC Status', icon: KeyRound },
+  { to: '/workloads', label: 'Workloads', icon: Cpu },
+  { to: '/pqc-status', label: 'Post-quantum', icon: KeyRound },
   { to: '/compliance', label: 'Compliance', icon: ClipboardCheck },
-  { to: '/predictions', label: 'Anomaly Detection', icon: Brain },
-  { to: '/audit-log', label: 'Audit Log', icon: History },
+  { to: '/predictions', label: 'Anomaly detection', icon: Brain },
+  { to: '/audit-log', label: 'Audit log', icon: History },
 ];
 
 /**
@@ -73,7 +74,7 @@ export function Sidebar() {
 
   const nav = (collapsed: boolean) => (
     <ScrollArea className="flex-1 py-3">
-      <nav aria-label="Main navigation" className="flex flex-col gap-1 px-2">
+      <nav aria-label="Main navigation" className="flex flex-col gap-0.5 px-2">
         {navItems.map(({ to, label, icon: Icon }) => {
           const isActive = location.pathname.startsWith(to);
           const link = (
@@ -82,10 +83,10 @@ export function Sidebar() {
               to={to}
               aria-current={isActive ? 'page' : undefined}
               className={cn(
-                'flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium',
+                'flex items-center gap-3 rounded-md px-3 py-2 text-sm',
                 'transition-colors duration-fast ease-standard',
                 isActive
-                  ? 'bg-primary-soft text-primary'
+                  ? 'bg-primary-soft font-medium text-primary'
                   : 'text-foreground-muted hover:bg-surface-sunken hover:text-foreground',
                 collapsed && 'justify-center px-2'
               )}
@@ -111,19 +112,14 @@ export function Sidebar() {
   const brand = (collapsed: boolean, onClose?: () => void) => (
     <div
       className={cn(
-        'flex h-14 shrink-0 items-center border-b border-border px-4',
+        'flex h-16 shrink-0 items-center px-4',
         collapsed ? 'justify-center' : 'justify-between gap-3'
       )}
     >
       <div className="flex min-w-0 items-center gap-3">
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary">
-          <Shield className="h-4 w-4 text-primary-foreground" aria-hidden="true" />
-        </span>
+        <BalanceMark className="h-8 w-8 shrink-0 text-sky-ink" />
         {!collapsed && (
-          <span className="min-w-0">
-            <span className="block truncate text-sm font-bold leading-none text-foreground">CloudSentinel</span>
-            <span className="mt-0.5 block text-xs leading-none text-foreground-muted">Security Platform</span>
-          </span>
+          <span className="truncate font-semibold text-foreground">CloudSentinel</span>
         )}
       </div>
 

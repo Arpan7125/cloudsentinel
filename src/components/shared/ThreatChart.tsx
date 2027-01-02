@@ -1,5 +1,5 @@
 import {
-  AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
+  BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend,
 } from 'recharts';
 import type { ThreatTimelinePoint } from '@/types/security';
 
@@ -25,7 +25,7 @@ function CustomTooltip({ active, payload, label }: any) {
   if (!active || !payload?.length) return null;
   return (
     <div className="rounded-md border border-border bg-surface p-3 text-xs shadow-raised">
-      <p className="mb-2 font-semibold text-foreground">{label}</p>
+      <p className="mb-2 font-semibold text-foreground">{shortDay(label)}</p>
       {payload.map((entry: { name: string; value: number; color: string }) => (
         <div key={entry.name} className="flex items-center justify-between gap-4">
           <span className="flex items-center gap-1.5 capitalize text-foreground-muted">
@@ -43,40 +43,27 @@ function CustomTooltip({ active, payload, label }: any) {
   );
 }
 
+/** "2027-01-02" as "2 Jan", without moving it to another time zone. */
+function shortDay(date: string) {
+  const day = new Date(`${date}T00:00:00Z`);
+  return Number.isNaN(day.getTime()) ? date : day.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+}
+
 export function ThreatChart({ data }: ThreatChartProps) {
   return (
     <ResponsiveContainer width="100%" height="100%">
-      <AreaChart data={data} margin={{ top: 5, right: 10, left: -20, bottom: 0 }}>
-        <defs>
-          {SERIES.map(({ key, color }) => (
-            <linearGradient key={key} id={`gradient-${key}`} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor={color} stopOpacity={0.25} />
-              <stop offset="95%" stopColor={color} stopOpacity={0} />
-            </linearGradient>
-          ))}
-        </defs>
-
-        <CartesianGrid strokeDasharray="3 3" vertical={false} />
-        <XAxis dataKey="date" tick={{ fontSize: 13, fill: 'hsl(var(--foreground-muted))' }} tickLine={false} axisLine={false} />
+      <BarChart data={data} margin={{ top: 5, right: 4, left: -24, bottom: 0 }} barCategoryGap="38%">
+        <CartesianGrid vertical={false} />
+        <XAxis dataKey="date" tickFormatter={shortDay} tick={{ fontSize: 13, fill: 'hsl(var(--foreground-muted))' }} tickLine={false} axisLine={false} />
         {/* allowDecimals=false: these are counts of incidents, so a "2.5" tick
             would imply a precision the data does not have. */}
         <YAxis tick={{ fontSize: 13, fill: 'hsl(var(--foreground-muted))' }} tickLine={false} axisLine={false} allowDecimals={false} />
-        <Tooltip content={<CustomTooltip />} />
-        <Legend formatter={(value) => <span className="text-sm capitalize text-foreground-muted">{value}</span>} />
-
+        <Tooltip content={<CustomTooltip />} cursor={{ fill: 'hsl(var(--surface-sunken))' }} />
+        <Legend iconType="circle" iconSize={8} formatter={(value) => <span className="text-sm capitalize text-foreground-muted">{value}</span>} />
         {SERIES.map(({ key, color }) => (
-          <Area
-            key={key}
-            type="monotone"
-            dataKey={key}
-            stroke={color}
-            strokeWidth={2}
-            fill={`url(#gradient-${key})`}
-            dot={false}
-            activeDot={{ r: 4, strokeWidth: 0 }}
-          />
+          <Bar key={key} dataKey={key} stackId="day" fill={color} stroke="hsl(var(--surface))" strokeWidth={1} isAnimationActive={false} />
         ))}
-      </AreaChart>
+      </BarChart>
     </ResponsiveContainer>
   );
 }

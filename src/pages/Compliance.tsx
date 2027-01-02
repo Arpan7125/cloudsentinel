@@ -30,17 +30,17 @@ import type { ComplianceFramework } from '@/types/security';
  * NIST CSF and GDPR coverage that the backend never had.
  */
 const frameworkMeta: Record<ComplianceFramework, { shortName: string; icon: typeof FileText; tone: string }> = {
-  soc2: { shortName: 'SOC 2 Type II', icon: FileText, tone: 'text-info' },
-  iso27001: { shortName: 'ISO/IEC 27001', icon: Shield, tone: 'text-accent' },
-  'pci-dss': { shortName: 'PCI-DSS v4.0', icon: CreditCard, tone: 'text-success' },
-  hipaa: { shortName: 'HIPAA Security', icon: HeartPulse, tone: 'text-warning' },
+  soc2: { shortName: 'SOC 2 Type II', icon: FileText, tone: 'text-foreground-muted' },
+  iso27001: { shortName: 'ISO/IEC 27001', icon: Shield, tone: 'text-foreground-muted' },
+  'pci-dss': { shortName: 'PCI-DSS v4.0', icon: CreditCard, tone: 'text-foreground-muted' },
+  hipaa: { shortName: 'HIPAA Security', icon: HeartPulse, tone: 'text-foreground-muted' },
 };
 
 const controlStatusConfig = {
-  compliant: { icon: CheckCircle2, tone: 'text-success' },
-  'non-compliant': { icon: AlertCircle, tone: 'text-danger' },
-  partial: { icon: Clock, tone: 'text-warning' },
-  'not-applicable': { icon: SkipForward, tone: 'text-foreground-subtle' },
+  compliant: { icon: CheckCircle2, tone: 'text-foreground-muted' },
+  'non-compliant': { icon: AlertCircle, tone: 'text-foreground-muted' },
+  partial: { icon: Clock, tone: 'text-foreground-muted' },
+  'not-applicable': { icon: SkipForward, tone: 'text-foreground-muted' },
 } as const;
 
 /**
@@ -76,7 +76,7 @@ export default function Compliance() {
   return (
     <motion.div variants={pageVariants(reduced)} initial="initial" animate="animate" className="space-y-6">
       <PageHeader
-        title="Compliance Posture"
+        title="Compliance"
         subtitle="Control assessments mapped to SOC 2, ISO 27001, PCI-DSS and HIPAA"
         actions={
           <Button variant="outline" size="sm" onClick={handleRefresh} disabled={isFetching} className="gap-1.5">
@@ -113,7 +113,7 @@ export default function Compliance() {
                   className={cn(
                     'surface-card flex items-center justify-between gap-3 p-4 text-left',
                     'transition-[border-color,box-shadow] duration-base ease-standard',
-                    isActive ? 'border-primary shadow-raised ring-1 ring-primary' : 'hover:border-border-strong'
+                    isActive ? 'border-primary ring-1 ring-primary' : 'hover:border-border-strong'
                   )}
                 >
                   <div className="min-w-0 space-y-1.5">
@@ -140,11 +140,11 @@ export default function Compliance() {
                           strokeLinecap="round"
                           strokeDasharray="251"
                           strokeDashoffset={251 - (251 * score) / 100}
-                          className="transition-all duration-slow ease-out"
+                          className="transition-[stroke-dashoffset] duration-slow ease-out"
                         />
                       )}
                     </svg>
-                    <span className="font-mono text-sm font-bold tabular-nums text-foreground">
+                    <span className="font-mono text-sm font-semibold tabular-nums text-foreground">
                       <MetricValue value={score} />
                     </span>
                   </div>
@@ -245,10 +245,10 @@ export default function Compliance() {
             <TabsContent value="summary">
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 {[
-                  { label: 'Compliant', value: currentSummary.compliant, icon: CheckCircle2, tone: 'text-success bg-success-soft' },
-                  { label: 'Non-compliant', value: currentSummary.nonCompliant, icon: AlertCircle, tone: 'text-danger bg-danger-soft' },
-                  { label: 'Partial', value: currentSummary.partial, icon: Clock, tone: 'text-warning bg-warning-soft' },
-                  { label: 'Not applicable', value: currentSummary.notApplicable, icon: SkipForward, tone: 'text-foreground-muted bg-surface-sunken' },
+                  { label: 'Compliant', value: currentSummary.compliant, icon: CheckCircle2, tone: 'text-foreground-muted' },
+                  { label: 'Non-compliant', value: currentSummary.nonCompliant, icon: AlertCircle, tone: 'text-foreground-muted' },
+                  { label: 'Partial', value: currentSummary.partial, icon: Clock, tone: 'text-foreground-muted' },
+                  { label: 'Not applicable', value: currentSummary.notApplicable, icon: SkipForward, tone: 'text-foreground-muted' },
                 ].map(({ label, value, icon: Icon, tone }) => (
                   <div key={label} className="surface-card flex items-center justify-between gap-3 p-4">
                     <div>

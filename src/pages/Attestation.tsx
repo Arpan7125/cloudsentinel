@@ -43,7 +43,7 @@ export default function Attestation() {
   return (
     <motion.div variants={pageVariants(reduced)} initial="initial" animate="animate" className="space-y-6">
       <PageHeader
-        title="Remote Attestation"
+        title="Attestation"
         subtitle="Hardware integrity verification for TEE enclaves and confidential VMs"
         actions={
           <Button variant="outline" size="sm" onClick={handleRefresh} disabled={isFetching} className="gap-1.5">
@@ -86,7 +86,7 @@ export default function Attestation() {
                     strokeLinecap="round"
                     strokeDasharray="251"
                     strokeDashoffset={251 - (251 * summary.healthScore) / 100}
-                    className="transition-all duration-slow ease-out"
+                    className="transition-[stroke-dashoffset] duration-slow ease-out"
                   />
                 )}
               </svg>
@@ -105,7 +105,7 @@ export default function Attestation() {
                 { label: 'Skipped', value: summary?.skipped, tone: 'text-foreground-subtle' },
               ].map(({ label, value, tone }) => (
                 <div key={label} className="rounded-md border border-border bg-surface-sunken px-3 py-2">
-                  <dd className={cn('font-mono text-sm font-bold tabular-nums', tone)}>
+                  <dd className={cn('font-mono text-sm font-semibold tabular-nums', tone)}>
                     <MetricValue value={value ?? null} />
                   </dd>
                   <dt className="mt-0.5 text-xs text-foreground-muted">{label}</dt>

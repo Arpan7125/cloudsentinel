@@ -52,7 +52,7 @@ export class OverviewService {
       events.push({
         id: `act-threat-${t.id}`,
         type: 'threat',
-        message: `Security threat detected: ${t.title} (Severity: ${t.severity})`,
+        message: t.title,
         timestamp: t.detectedAt,
         severity: t.severity,
       });
