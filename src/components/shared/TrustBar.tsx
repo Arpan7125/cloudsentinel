@@ -11,7 +11,7 @@ export function TrustBar({ points, className }: { points: Points; className?: st
       <div className="flex h-full overflow-hidden rounded-full bg-border">
         {PARTS.map(({ key, swatch }) => (
           points[key] > 0 && (
-            <span key={key} className={cn('h-full ring-1 ring-inset ring-foreground/20', swatch)} style={{ width: `${points[key]}%` }} />
+            <span key={key} className={cn('h-full border-y border-r border-foreground/55 first:border-l first:rounded-l-full', swatch)} style={{ width: `${points[key]}%` }} />
           )
         ))}
       </div>

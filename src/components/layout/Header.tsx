@@ -110,7 +110,7 @@ export function Header() {
           <Menu className="h-4 w-4" aria-hidden="true" />
         </Button>
 
-        <span className="truncate font-semibold lg:hidden">CloudSentinel</span>
+        <span className="truncate font-semibold max-[359px]:hidden lg:hidden">CloudSentinel</span>
         <DemoBanner className="hidden lg:flex" />
       </div>
 

@@ -100,6 +100,7 @@ export default function Login() {
 
   // The server redirects back here from Google with ?google=<result>.
   const googleResult = params.get('google');
+  useEffect(() => { document.title = 'CloudSentinel'; }, []);
   // React's development double-run of effects must not complete the sign-in twice.
   const handledGoogle = useRef(false);
   useEffect(() => {
@@ -322,7 +323,7 @@ function WhatItDoes({ demo }: { demo: boolean }) {
         <dl className="divide-y divide-border border-y border-border">
           {[
             ['Findings from AWS and Google Cloud', demo
-              ? 'Send yourself a sample GuardDuty or Security Command Center finding. It goes through the same parser as a real one and arrives on the map while you watch.'
+              ? 'Send yourself a sample GuardDuty or Security Command Center finding. It goes through the same parser as a real one and appears in the incident log while you watch, and on the map if it carries a location.'
               : 'GuardDuty and Security Command Center findings are parsed as they arrive, and placed on a map where the source gave a location.'],
             ['Trust scores', 'Worked out from what each session recorded, by the formula on the scale above. Ending a session stops its access at once.'],
             ['Post-quantum cryptography', 'ML-KEM-768 and ML-DSA-65 run for real on the server, including a tampered message that has to fail.'],

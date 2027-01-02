@@ -18,7 +18,7 @@ import { MetricValue } from '@/components/shared/NotConfigured';
 import { TableSkeleton, Skeleton } from '@/components/shared/Skeleton';
 import { PageHeader, SectionCard } from '@/components/shared/PageHeader';
 import { StatCard } from '@/components/shared/StatCard';
-import { pageVariants, listVariants } from '@/lib/motion';
+import { pageVariants } from '@/lib/motion';
 
 const severityTone: Record<string, string> = {
   High: 'bg-severity-high-soft text-severity-high border-severity-high/25',
@@ -91,12 +91,7 @@ export default function Predictions() {
         </p>
       </div>
 
-      <motion.div
-        variants={listVariants(reduced)}
-        initial="initial"
-        animate="animate"
-        className="stat-row sm:grid-cols-2 xl:grid-cols-4"
-      >
+      <div className="stat-row sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           title="Findings recorded"
           value={tally ? tally.total : null}
@@ -122,7 +117,7 @@ export default function Predictions() {
           loading={assessmentLoading}
           hint={assessment?.available ? 'Live heuristic score' : 'No telemetry to score'}
         />
-      </motion.div>
+      </div>
 
       <div className="grid gap-6 xl:grid-cols-3">
         {/* Live derivation — shows exactly how the score was produced. */}
@@ -153,7 +148,7 @@ export default function Predictions() {
                     </div>
                     <div className="h-1.5 overflow-hidden rounded-full bg-surface-sunken">
                       <div
-                        className="h-full rounded-full bg-primary transition-[stroke-dashoffset] duration-slow ease-out"
+                        className="h-full rounded-full bg-primary transition-[width] duration-slow ease-out"
                         style={{ width: `${assessment.components[key]}%` }}
                       />
                     </div>

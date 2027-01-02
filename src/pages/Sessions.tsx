@@ -15,7 +15,7 @@ import { TrustBar } from '@/components/shared/TrustBar';
 import { HIGH_RISK, pointsOf } from '@/lib/trust';
 import { PageHeader, SectionCard } from '@/components/shared/PageHeader';
 import { StatCard } from '@/components/shared/StatCard';
-import { pageVariants, listVariants, alertVariants } from '@/lib/motion';
+import { pageVariants, alertVariants } from '@/lib/motion';
 
 /**
  * Zero-Trust sessions.
@@ -79,12 +79,7 @@ export default function Sessions() {
 
       {active.length > 0 && <SessionScale sessions={active} ownId={ownId} />}
 
-      <motion.div
-        variants={listVariants(reduced)}
-        initial="initial"
-        animate="animate"
-        className="stat-row sm:grid-cols-2 xl:grid-cols-4"
-      >
+      <div className="stat-row sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           title="Active sessions"
           value={activeCount}
@@ -109,7 +104,7 @@ export default function Sessions() {
           loading={isLoading}
           hint="Trust score below 60"
         />
-      </motion.div>
+      </div>
 
       <div
         className="flex items-start gap-3 rounded-card border border-info/25 bg-info-soft px-4 py-3 text-xs text-info"
@@ -167,7 +162,7 @@ export default function Sessions() {
                   <TableHead>Status</TableHead>
                   <TableHead className="hidden md:table-cell">Device</TableHead>
                   <TableHead className="hidden lg:table-cell">MFA</TableHead>
-                  <TableHead className="hidden lg:table-cell">Location</TableHead>
+                  <TableHead className="hidden xl:table-cell">Location</TableHead>
                   <TableHead className="action-cell">Actions</TableHead>
                 </TableRow>
               </TableHeader>
@@ -188,11 +183,11 @@ export default function Sessions() {
                     </TableCell>
 
                     <TableCell>
-                      <div className="flex items-center gap-3 sm:min-w-[9rem]">
+                      <div className="flex items-center gap-3 xl:min-w-[9rem]">
                         <span className={cn('w-7 text-right font-medium tabular-nums', trustTone(session.trustScore))}>
                           {session.trustScore}
                         </span>
-                        {session.subScores && <TrustBar points={pointsOf(session.subScores)} className="min-w-16 flex-1 max-sm:hidden" />}
+                        {session.subScores && <TrustBar points={pointsOf(session.subScores)} className="min-w-16 flex-1 max-xl:hidden" />}
                       </div>
                     </TableCell>
 
@@ -218,7 +213,7 @@ export default function Sessions() {
                       {session.mfaStatus}
                     </TableCell>
 
-                    <TableCell className="hidden text-xs text-foreground-muted lg:table-cell">
+                    <TableCell className="hidden text-xs text-foreground-muted xl:table-cell">
                       <MetricValue value={session.location} />
                     </TableCell>
 

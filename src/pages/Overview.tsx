@@ -15,7 +15,7 @@ import { MetricValue } from '@/components/shared/NotConfigured';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { Skeleton } from '@/components/shared/Skeleton';
 import { PageHeader, SectionCard } from '@/components/shared/PageHeader';
-import { pageVariants, listVariants } from '@/lib/motion';
+import { pageVariants } from '@/lib/motion';
 import type { ActivityEvent } from '@/types/security';
 
 const eventTypeIcon: Record<ActivityEvent['type'], LucideIcon> = {
@@ -49,17 +49,13 @@ export default function Overview() {
         subtitle="Findings, policies and trust, as they stand now"
       />
 
-      <motion.div
-        variants={listVariants(reduced)}
-        initial="initial"
-        animate="animate"
-        className="stat-row sm:grid-cols-2 xl:grid-cols-4"
-      >
+      <div className="stat-row sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           id="stat-active-threats"
           title="Active threats"
           value={stats?.activeThreats ?? null}
           change={stats?.activeThreatsChange}
+          changeLabel="detected than in the 24 hours before"
           loading={statsLoading}
           hint="Needs 48h of history for a trend"
         />
@@ -86,7 +82,7 @@ export default function Overview() {
           loading={statsLoading}
           hint="Across services you have registered"
         />
-      </motion.div>
+      </div>
 
       <div className="grid gap-6 xl:grid-cols-3">
         <SectionCard
@@ -178,7 +174,7 @@ function MeanTrust() {
     : null;
 
   return (
-    <SectionCard title="Trust" description="Mean score of the active sessions, out of 100. The tick marks the high-risk line.">
+    <SectionCard title="Trust" description="Mean score of the active sessions, out of 100, rounded. The tick marks the high-risk line.">
       <div className="grid items-center gap-x-10 gap-y-5 md:grid-cols-[auto_minmax(0,1fr)_16rem]">
         <p className="metric-value text-5xl"><MetricValue value={total ?? null} /></p>
         <div className="min-w-0">

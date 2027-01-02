@@ -51,6 +51,18 @@ function shortDay(date: string) {
 
 export function ThreatChart({ data }: ThreatChartProps) {
   return (
+    <>
+    <table className="sr-only">
+      <caption>Incidents per day by severity</caption>
+      <thead>
+        <tr><th scope="col">Day</th>{SERIES.map(({ key }) => <th key={key} scope="col">{key}</th>)}</tr>
+      </thead>
+      <tbody>
+        {data.map((day) => (
+          <tr key={day.date}><th scope="row">{shortDay(day.date)}</th>{SERIES.map(({ key }) => <td key={key}>{day[key]}</td>)}</tr>
+        ))}
+      </tbody>
+    </table>
     <ResponsiveContainer width="100%" height="100%">
       <BarChart data={data} margin={{ top: 5, right: 4, left: -24, bottom: 0 }} barCategoryGap="38%">
         <CartesianGrid vertical={false} />
@@ -61,9 +73,10 @@ export function ThreatChart({ data }: ThreatChartProps) {
         <Tooltip content={<CustomTooltip />} cursor={{ fill: 'hsl(var(--surface-sunken))' }} />
         <Legend iconType="circle" iconSize={8} formatter={(value) => <span className="text-sm capitalize text-foreground-muted">{value}</span>} />
         {SERIES.map(({ key, color }) => (
-          <Bar key={key} dataKey={key} stackId="day" fill={color} stroke="hsl(var(--surface))" strokeWidth={1} isAnimationActive={false} />
+          <Bar key={key} dataKey={key} stackId="day" fill={color} stroke="hsl(var(--surface))" strokeWidth={2} isAnimationActive={false} />
         ))}
       </BarChart>
     </ResponsiveContainer>
+    </>
   );
 }

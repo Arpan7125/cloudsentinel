@@ -1,18 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
-import { useReducedMotion } from 'framer-motion';
 import { HIGH_RISK, type Points } from '@/lib/trust';
 import { cn } from '@/lib/utils';
 import type { Balance } from '@/three/balance';
 
 /** Whether to load three.js at all: not on a data saver, and not without WebGL. */
+let drawable: boolean | undefined;
 function canDraw() {
   const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
   if (connection?.saveData) return false;
-  try {
-    return Boolean(document.createElement('canvas').getContext('webgl2'));
-  } catch {
-    return false;
+  if (drawable === undefined) {
+    const probe = document.createElement('canvas').getContext('webgl2');
+    drawable = Boolean(probe);
+    probe?.getExtension('WEBGL_lose_context')?.loseContext();
   }
+  return drawable;
 }
 
 /**
@@ -26,10 +27,9 @@ export function TrustBalance({ points, score, label, className }: {
   label: string;
   className?: string;
 }) {
-  const still = useReducedMotion() ?? false;
   const holder = useRef<HTMLDivElement>(null);
   const balance = useRef<Balance | null>(null);
-  const latest = useRef(points);
+  const latest = useRef({ points, score });
   const [state, setState] = useState<'loading' | 'ready' | 'none'>('loading');
   const [places, setPlaces] = useState<[[number, number], [number, number]] | null>(null);
 
@@ -41,9 +41,8 @@ export function TrustBalance({ points, score, label, className }: {
     let ended = false;
     let giveUp: ReturnType<typeof setTimeout> | undefined;
     import('@/three/balance')
-      .then(({ createBalance }) => createBalance(holder.current!, {
+      .then(({ createBalance }) => (ended || !holder.current) ? null : createBalance(holder.current, {
         line: HIGH_RISK,
-        still,
         onPlace: setPlaces,
         // A short loss of the graphics card passes unnoticed; after 5 s the words take over.
         onLost: (lost) => {
@@ -53,9 +52,10 @@ export function TrustBalance({ points, score, label, className }: {
         },
       }))
       .then((made) => {
+        if (!made) return;
         if (ended) return made.dispose();
         balance.current = made;
-        made.show(latest.current);
+        made.show(latest.current.points, latest.current.score);
         setState('ready');
       })
       .catch(() => { if (!ended) setState('none'); });
@@ -65,12 +65,12 @@ export function TrustBalance({ points, score, label, className }: {
       balance.current?.dispose();
       balance.current = null;
     };
-  }, [still]);
+  }, []);
 
   useEffect(() => {
-    latest.current = points;
-    balance.current?.show(points);
-  }, [points]);
+    latest.current = { points, score };
+    balance.current?.show(points, score);
+  }, [points, score]);
 
   const captions: Array<[string, number]> = [[label, score], ['High-risk line', HIGH_RISK]];
   return (

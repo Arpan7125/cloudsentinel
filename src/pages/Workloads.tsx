@@ -15,7 +15,7 @@ import { NotConfigured, MetricValue } from '@/components/shared/NotConfigured';
 import { TableSkeleton } from '@/components/shared/Skeleton';
 import { PageHeader, SectionCard } from '@/components/shared/PageHeader';
 import { StatCard } from '@/components/shared/StatCard';
-import { listVariants, pageVariants } from '@/lib/motion';
+import { pageVariants } from '@/lib/motion';
 
 /**
  * TEE workload directory.
@@ -71,12 +71,7 @@ export default function Workloads() {
         }
       />
 
-      <motion.div
-        variants={listVariants(reduced)}
-        initial="initial"
-        animate="animate"
-        className="stat-row sm:grid-cols-3"
-      >
+      <div className="stat-row sm:grid-cols-3">
         <StatCard
           title="Registered workloads"
           value={total}
@@ -95,7 +90,7 @@ export default function Workloads() {
           loading={isLoading}
           hint={attestationAvailable ? 'Attestation health below 50%' : 'Requires an attestation provider'}
         />
-      </motion.div>
+      </div>
 
       <CreatePanel label="Register workload" title="Register a confidential-computing workload">
         {(close) => <WorkloadForm onDone={close} />}

@@ -1,5 +1,5 @@
 import { useId, useMemo, useState } from 'react';
-import { HIGH_RISK, PARTS, pointsOf } from '@/lib/trust';
+import { HIGH_RISK, PARTS, pointsOf, roundingNote } from '@/lib/trust';
 import { trustScore, type TrustInput, type TrustPart } from '../../../server/lib/trustScore.js';
 import { cn } from '@/lib/utils';
 import { TrustBalance } from './TrustBalance';
@@ -67,8 +67,8 @@ export function SignInScale() {
 
       <p className="mt-4 text-base font-medium" role="status">
         {total < HIGH_RISK
-          ? `${total} out of 100. Below ${HIGH_RISK}, so it is marked high risk.`
-          : `${total} out of 100. Not below ${HIGH_RISK}, so it is not marked high risk.`}
+          ? `${total} out of 100${roundingNote(points)}. Below ${HIGH_RISK}, so it is marked high risk.`
+          : `${total} out of 100${roundingNote(points)}. Not below ${HIGH_RISK}, so it is not marked high risk.`}
       </p>
 
       <div className="mt-4 grid gap-x-8 gap-y-4 sm:grid-cols-2">

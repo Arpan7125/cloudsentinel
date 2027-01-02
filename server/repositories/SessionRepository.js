@@ -99,10 +99,11 @@ export class SessionRepository {
 
     return {
       sessionCount: row.n,
-      identity: Math.round(row.identity),
-      device: Math.round(row.device),
-      behavior: Math.round(row.behavior),
-      network: Math.round(row.network),
+      // Not rounded: the page shows each part's points, and they should add up to the total.
+      identity: row.identity,
+      device: row.device,
+      behavior: row.behavior,
+      network: row.network,
       total: Math.round(row.total),
     };
   }

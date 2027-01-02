@@ -32,7 +32,7 @@ export function StatCard({ title, value, change, changeLabel = 'than the 24 hour
       <p className="mt-2 text-sm leading-snug text-foreground-muted">
         {typeof change === 'number'
           ? change === 0
-            ? 'Same as the 24 hours before'
+            ? 'As many detected as in the 24 hours before'
             : `${Math.abs(change)} ${change > 0 ? 'more' : 'fewer'} ${changeLabel}`
           : hint}
       </p>

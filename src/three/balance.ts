@@ -12,14 +12,13 @@ import { PARTS, type Points } from '@/lib/trust';
 export interface BalanceOptions {
   /** Points at which the right pan is level with the left one. */
   line: number;
-  still: boolean;
   onLost: (lost: boolean) => void;
   /** Where the two captions belong, in pixels inside the holder. */
   onPlace: (places: [[number, number], [number, number]]) => void;
 }
 
 export interface Balance {
-  show: (points: Points) => void;
+  show: (points: Points, score: number) => void;
   dispose: () => void;
   frames: () => number;
 }
@@ -57,7 +56,7 @@ function face(colour: string, ink: string) {
     // The picture is wrapped round the weight, so undo the stretching.
     const wide = 1024 / (2 * Math.PI * radius);
     const high = 256 / height;
-    const size = Math.min(height * 0.72, radius * 0.95);
+    const size = Math.min(height * 0.9, radius * (text.length > 2 ? 0.66 : 0.95));
     pen.save();
     pen.translate(512, 128);
     pen.scale(wide / 100, high / 100);
@@ -69,13 +68,14 @@ function face(colour: string, ink: string) {
   return { map, write };
 }
 
-export async function createBalance(holder: HTMLElement, { line, still, onLost, onPlace }: BalanceOptions): Promise<Balance> {
+export async function createBalance(holder: HTMLElement, { line, onLost, onPlace }: BalanceOptions): Promise<Balance> {
   await document.fonts.load('600 40px "Atkinson Hyperlegible Next Variable"').catch(() => []);
   const renderer = new WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'low-power' });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
   const canvas = renderer.domElement;
   const scene = new Scene();
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
   const waste: Array<{ dispose: () => void }> = [];
   const keep = <T extends { dispose: () => void }>(one: T) => { waste.push(one); return one; };
 
@@ -191,7 +191,7 @@ export async function createBalance(holder: HTMLElement, { line, still, onLost, 
     one.group.position.set(SPOTS[i][0], 0.05, SPOTS[i][1]);
     one.group.visible = false;
     pans[0].add(one.group);
-    return { ...one, key: part.key, now: 0, goal: 0, t: 1, swapped: true };
+    return { ...one, key: part.key, now: 0, goal: 0, t: 1, up: 0, from: 0, swapped: true };
   });
   const ironHeight = (line * RISE * R * R) / (IRON * IRON);
   const against = weight('#27303f', '#f4f6fa', IRON, true);
@@ -203,7 +203,9 @@ export async function createBalance(holder: HTMLElement, { line, still, onLost, 
 
   let angle = 0;
   let speed = 0;
-  const load = () => weights.reduce((sum, one) => sum + (one.swapped && one.t > 0.97 ? one.now : one.t < 0.03 && !one.swapped ? one.now : 0), 0);
+  let total = 0;
+  /** What presses on the left pan. At rest that is the rounded score, so the tilt agrees with the words. */
+  const load = () => weights.every((one) => one.t >= 1) ? total : weights.reduce((sum, one) => sum + (one.swapped && one.t > 0.97 ? one.now : one.t < 0.03 && !one.swapped ? one.now : 0), 0);
   const settle = () => {
     beam.rotation.z = angle;
     needle.rotation.z = angle * 3.6;
@@ -233,8 +235,8 @@ export async function createBalance(holder: HTMLElement, { line, still, onLost, 
         put(one, one.goal);
       }
       // Lifted off, changed in the air, and put down again.
-      const up = one.t < 0.45 ? smooth(one.t / 0.45) : 1 - clamp((one.t - 0.45) / 0.55) ** 2;
-      one.group.position.y = 0.05 + up * 0.62;
+      one.up = one.t < 0.45 ? one.from + (1 - one.from) * smooth(one.t / 0.45) : 1 - clamp((one.t - 0.45) / 0.55) ** 2;
+      one.group.position.y = 0.05 + one.up * 0.62;
     }
     const goal = Math.tanh((load() - line) / 26) * SWING;
     for (let left = passed; left > 0; left -= 8) {
@@ -322,8 +324,9 @@ export async function createBalance(holder: HTMLElement, { line, still, onLost, 
 
   return {
     /** Puts these weights on the pan. Only the ones that changed are lifted. */
-    show(points) {
-      const quick = still || !seen || document.hidden;
+    show(points, score) {
+      total = score;
+      const quick = still.matches || !seen || document.hidden;
       let wait = 0;
       for (const one of weights) {
         const goal = points[one.key];
@@ -331,12 +334,14 @@ export async function createBalance(holder: HTMLElement, { line, still, onLost, 
         one.goal = goal;
         if (quick) {
           one.t = 1;
+          one.up = 0;
           one.swapped = true;
           one.group.position.y = 0.05;
           put(one, goal);
           continue;
         }
         one.swapped = false;
+        one.from = one.now > 0 ? one.up : 0; // one that is already in the air goes on from there
         // A weight that is not on the pan yet starts in the air, one after the other.
         one.t = one.now > 0 ? 0 : 0.44 - wait;
         if (one.now === 0) wait += 0.16;
@@ -359,6 +364,7 @@ export async function createBalance(holder: HTMLElement, { line, still, onLost, 
       waste.forEach((one) => one.dispose());
       surroundings?.dispose();
       renderer.dispose();
+      renderer.forceContextLoss(); // browsers allow only a few at a time
       canvas.remove();
     },
   };

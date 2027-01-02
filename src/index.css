@@ -113,8 +113,17 @@
     .choice span { min-height: 44px; }
   }
 
+  @media (forced-colors: active) {
+    .choice input:checked + span,
+    [aria-pressed='true'] {
+      forced-color-adjust: none;
+      background: Highlight;
+      color: HighlightText;
+    }
+  }
+
   .start-button {
-    @apply inline-flex min-h-14 items-center justify-center gap-3 rounded-lg bg-sky-ink px-8 text-lg font-medium text-white;
+    @apply inline-flex min-h-14 items-center justify-center gap-3 rounded-lg border border-transparent bg-sky-ink px-8 text-lg font-medium text-white;
     transition: background-color var(--duration-fast) var(--ease-out), transform var(--duration-fast) var(--ease-out);
   }
   .start-button:hover { background: hsl(219 60% 24%); }

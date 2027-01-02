@@ -14,7 +14,7 @@ export function DemoBanner({ className }: { className?: string }) {
         Send a sample finding
       </Button>
       <p className="min-w-0 leading-snug text-foreground-muted">
-        <strong className="font-medium text-foreground">Sample data.</strong> This copy is yours alone and is deleted within 2 hours.
+        <strong className="font-medium text-foreground">Sample data.</strong> Your own copy, deleted after {demo.idleMinutes ?? 30} idle minutes or 2 hours.
       </p>
     </div>
   );

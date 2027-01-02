@@ -88,7 +88,7 @@ export default function ZtaPolicies() {
         title="Mean trust score"
         description={
           hasSessions
-            ? `Averaged over ${posture!.sessionCount} active session${posture!.sessionCount === 1 ? '' : 's'}. The tick marks the high-risk line.`
+            ? `Averaged over ${posture!.sessionCount} active session${posture!.sessionCount === 1 ? '' : 's'}, rounded. The tick marks the high-risk line.`
             : 'No active sessions to score'
         }
       >

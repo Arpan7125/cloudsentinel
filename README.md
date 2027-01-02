@@ -240,15 +240,16 @@ docker compose start
 
 ## Design system
 
-All colour, radius, shadow, spacing and typography values live in
+The app's colour, radius, shadow, spacing and typography values live in
 [`src/styles/tokens.css`](src/styles/tokens.css); `tailwind.config.ts` maps its scales
-onto those variables and defines no literal values of its own. Every token pair used
+onto those variables and defines no literal values of its own. The 3D scene has its own
+material colours; those of the four weights are in [`src/lib/trust.ts`](src/lib/trust.ts) and match the tokens. Every token pair used
 for text is meant to clear WCAG AA (4.5:1) in both themes; the lowest measured is 4.66:1.
 
 The signature is the balance on the start page and the Sessions page
 ([`src/three/balance.ts`](src/three/balance.ts), drawn with three.js). Each coloured
-weight is one part of the trust score, and its volume is in proportion to the points
-that part adds; the iron weight is the high-risk line of 60. The tilt shows which side
+weight is one part of the trust score, and its volume (without the knob) is in
+proportion to the points that part adds; the iron weight is the high-risk line of 60. The tilt shows which side
 is heavier, but is softened so that large differences still fit. The start page scores
 its made-up sign-in with [`server/lib/trustScore.js`](server/lib/trustScore.js), the same
 file the server uses. The scene loads after the text, draws only while something moves,

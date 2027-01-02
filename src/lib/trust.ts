@@ -18,3 +18,9 @@ export const PARTS: Array<{ key: TrustPart; label: string; most: number; colour:
 export function pointsOf(scores: TrustScores): Points {
   return Object.fromEntries(PARTS.map(({ key, most }) => [key, Math.round(scores[key] * most / 10) / 10])) as Points;
 }
+
+/** " (82.5 rounded)" when the parts add up to a fraction, so that the sum can be checked; else nothing. */
+export function roundingNote(points: Points): string {
+  const sum = Math.round(PARTS.reduce((all, { key }) => all + points[key], 0) * 10) / 10;
+  return Number.isInteger(sum) ? '' : ` (${sum} rounded)`;
+}
