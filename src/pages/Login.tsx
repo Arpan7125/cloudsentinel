@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Shield, Eye, EyeOff, Loader2 } from 'lucide-react';
+import { Eye, EyeOff, Loader2 } from 'lucide-react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { BalanceMark } from '@/components/shared/BalanceMark';
+import { SignInScale } from '@/components/shared/SignInScale';
 import { pageVariants } from '@/lib/motion';
 import { sessionEnded, clearSessionEnded } from '@/lib/session';
 import { BASE_URL } from '@/lib/api-client';
@@ -98,6 +100,7 @@ export default function Login() {
 
   // The server redirects back here from Google with ?google=<result>.
   const googleResult = params.get('google');
+  useEffect(() => { document.title = 'CloudSentinel'; }, []);
   // React's development double-run of effects must not complete the sign-in twice.
   const handledGoogle = useRef(false);
   useEffect(() => {
@@ -153,157 +156,195 @@ export default function Login() {
   );
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-canvas px-4">
-      <div
-        className="absolute -left-40 -top-40 h-96 w-96 rounded-full bg-primary/10 blur-3xl"
-        aria-hidden="true"
-      />
-      <div
-        className="absolute -bottom-40 -right-40 h-96 w-96 rounded-full bg-accent/10 blur-3xl"
-        aria-hidden="true"
-      />
-
-      <motion.div
-        variants={pageVariants(reduced)}
-        initial="initial"
-        animate="animate"
-        className="relative z-10 w-full max-w-md"
-      >
-        <div className="mb-8 flex flex-col items-center text-center">
-          <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-card bg-primary shadow-raised">
-            <Shield className="h-6 w-6 text-primary-foreground" aria-hidden="true" />
-          </span>
-          <h1 className="text-3xl font-bold tracking-tight text-foreground">CloudSentinel</h1>
-          <p className="mt-2 text-sm text-foreground-muted">
-            Zero-Trust, confidential computing, and post-quantum cryptography
+    <div className="bg-canvas">
+      <div className="bg-sky text-sky-ink">
+        <header className="mx-auto flex h-16 max-w-[1360px] items-center justify-between gap-4 px-5 sm:px-8">
+          <p className="flex items-center gap-2 font-semibold sm:gap-3 sm:text-lg">
+            <BalanceMark className="h-7 w-7" />
+            CloudSentinel
           </p>
-        </div>
+          <a className="inline-flex h-11 items-center font-medium underline underline-offset-4" href="https://github.com/Arpan7125/cloudsentinel">
+            Read the code
+          </a>
+        </header>
 
-        {ended && !checkingDemo && (
-          <p role="status" className="mb-4 rounded-card border border-info/25 bg-info-soft px-4 py-3 text-sm text-info">
-            {demo?.enabled ? 'Your demo copy has ended. Start a new one below.' : 'Your session has ended. Sign in again.'}
-          </p>
-        )}
+        <main className="mx-auto grid max-w-[1360px] gap-x-16 gap-y-10 px-5 pb-14 pt-6 sm:px-8 lg:min-h-[calc(100vh-4rem)] lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-center lg:pb-12 lg:pt-0">
+          <motion.div variants={pageVariants(reduced)} initial="initial" animate="animate" className="min-w-0">
+            <h1 className="text-balance text-[clamp(2.5rem,5.4vw,4.75rem)] font-semibold leading-[1.02] tracking-[-0.035em] text-sky-ink">
+              Every <span className="whitespace-nowrap">sign-in</span> goes on the scale
+            </h1>
+            <p className="mt-5 max-w-[44ch] text-lg leading-relaxed text-sky-muted">
+              CloudSentinel scores each session on the person, the device, the behaviour and the network, and weighs it
+              again every 30 seconds. Change the sign-in and watch the balance move.
+            </p>
 
-        {checkingDemo ? (
-          <div className="surface-card p-7 text-center text-sm text-foreground-muted shadow-raised" role="status">
-            Connecting to the server…
-          </div>
-        ) : demo?.enabled ? (
-          <div className="surface-card space-y-5 p-7 shadow-raised">
-            <h2 className="text-lg font-semibold text-foreground">Try the live demo</h2>
-            <ul className="list-disc space-y-2 pl-5 text-sm leading-relaxed text-foreground-muted">
-              <li>No account needed. You get your own private copy, filled with sample data.</li>
-              <li>Send yourself a sample AWS or Google Cloud finding and watch it arrive live.</li>
-              <li>Your copy is deleted after {demo.idleMinutes ?? 30} minutes without use, or after 2 hours.</li>
-            </ul>
-            <Button type="button" className="w-full gap-2" disabled={loading} onClick={() => submit('/api/v1/demo/start', {})}>
-              {loading && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-              {loading ? 'Preparing your copy…' : 'Start the demo'}
-            </Button>
-          </div>
-        ) : (
-        <div className="surface-card p-7 shadow-raised">
-          <form onSubmit={handleLogin} className="space-y-5">
-            {googlePending ? (
-              <p className="text-sm text-foreground-muted">
-                {needsCode
-                  ? 'Google verified your account. Enter your authenticator code to finish signing in.'
-                  : 'Google verified your account. Finishing sign-in…'}
-              </p>
-            ) : (<>
-            <div className="space-y-1.5">
-              <label htmlFor="login-username" className="metric-label block">Username</label>
-              <input
-                id="login-username"
-                name="username"
-                type="text"
-                autoComplete="username"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                className={fieldClass}
-                placeholder="admin"
-                disabled={loading}
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <label htmlFor="login-password" className="metric-label block">Password</label>
-              <div className="relative">
-                <input
-                  id="login-password"
-                  name="password"
-                  type={showPassword ? 'text' : 'password'}
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className={cn(fieldClass, 'pr-10')}
-                  disabled={loading}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  aria-pressed={showPassword}
-                  className="absolute inset-y-0 right-0 flex items-center rounded-md px-3 text-foreground-subtle hover:text-foreground"
-                >
-                  {showPassword
-                    ? <EyeOff className="h-4 w-4" aria-hidden="true" />
-                    : <Eye className="h-4 w-4" aria-hidden="true" />}
-                </button>
-              </div>
-            </div>
-            </>)}
-
-            {needsCode && (
-              <div className="space-y-1.5">
-                <label htmlFor="login-code" className="metric-label block">Authenticator code</label>
-                <input
-                  id="login-code"
-                  name="code"
-                  autoComplete="one-time-code"
-                  maxLength={11}
-                  required
-                  autoFocus
-                  value={code}
-                  onChange={(e) => setCode(e.target.value.replace(/[^0-9A-Za-z-]/g, '').toUpperCase())}
-                  className={cn(fieldClass, 'font-mono tracking-[0.3em]')}
-                  disabled={loading}
-                />
-                <p className="text-xs text-foreground-subtle">
-                  Lost your phone? Enter one of your recovery codes instead.
+            <div className="mt-8">
+              {ended && !checkingDemo && (
+                <p role="status" className="mb-4 max-w-md rounded-card bg-surface px-4 py-3 text-sm font-medium text-foreground">
+                  {demo?.enabled ? 'Your demo copy has ended. Start a new one below.' : 'Your session has ended. Sign in again.'}
                 </p>
-              </div>
-            )}
+              )}
 
-            <Button type="submit" className="w-full gap-2" disabled={loading}>
-              {loading && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-              {loading ? 'Signing in…' : 'Sign in'}
-            </Button>
-          </form>
+              {checkingDemo ? (
+                <p className="text-base" role="status">Connecting to the server…</p>
+              ) : demo?.enabled ? (
+                <>
+                  <button type="button" className="start-button" disabled={loading} onClick={() => submit('/api/v1/demo/start', {})}>
+                    {loading && <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />}
+                    {loading ? 'Preparing your copy…' : 'Start the demo'}
+                  </button>
+                  <p className="mt-4 max-w-[46ch] text-sm leading-relaxed text-sky-muted">
+                    No account needed. You get your own private copy, filled with sample data. It is deleted
+                    after {demo.idleMinutes ?? 30} minutes without use, or after 2 hours.
+                  </p>
+                </>
+              ) : (
+                <div className="surface-card max-w-md p-6">
+                  <form onSubmit={handleLogin} className="space-y-5">
+                    {googlePending ? (
+                      <p className="text-sm text-foreground-muted">
+                        {needsCode
+                          ? 'Google verified your account. Enter your authenticator code to finish signing in.'
+                          : 'Google verified your account. Finishing sign-in…'}
+                      </p>
+                    ) : (<>
+                    <div className="space-y-1.5">
+                      <label htmlFor="login-username" className="metric-label block">Username</label>
+                      <input
+                        id="login-username"
+                        name="username"
+                        type="text"
+                        autoComplete="username"
+                        value={username}
+                        onChange={(e) => setUsername(e.target.value)}
+                        className={fieldClass}
+                        placeholder="admin"
+                        disabled={loading}
+                      />
+                    </div>
 
-          {googleConfigured && !googlePending && (
-            <>
-              <div className="my-5 flex items-center gap-3 text-xs text-foreground-subtle" aria-hidden="true">
-                <span className="h-px flex-1 bg-border" />
-                or
-                <span className="h-px flex-1 bg-border" />
-              </div>
-              <Button type="button" variant="outline" className="w-full gap-2" onClick={startGoogle} disabled={loading}>
-                <GoogleMark />
-                Sign in with Google
-              </Button>
-            </>
-          )}
+                    <div className="space-y-1.5">
+                      <label htmlFor="login-password" className="metric-label block">Password</label>
+                      <div className="relative">
+                        <input
+                          id="login-password"
+                          name="password"
+                          type={showPassword ? 'text' : 'password'}
+                          autoComplete="current-password"
+                          value={password}
+                          onChange={(e) => setPassword(e.target.value)}
+                          className={cn(fieldClass, 'pr-10')}
+                          disabled={loading}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword(!showPassword)}
+                          aria-label={showPassword ? 'Hide password' : 'Show password'}
+                          aria-pressed={showPassword}
+                          className="absolute inset-y-0 right-0 flex items-center rounded-md px-3 text-foreground-subtle hover:text-foreground"
+                        >
+                          {showPassword
+                            ? <EyeOff className="h-4 w-4" aria-hidden="true" />
+                            : <Eye className="h-4 w-4" aria-hidden="true" />}
+                        </button>
+                      </div>
+                    </div>
+                    </>)}
 
-          <p className="mt-6 border-t border-border pt-4 text-center text-xs leading-relaxed text-foreground-subtle">
-            The initial account is created from <code className="font-mono">ADMIN_PASSWORD</code> on
-            first run. All actions are recorded in the audit trail.
-          </p>
-        </div>
-        )}
-      </motion.div>
+                    {needsCode && (
+                      <div className="space-y-1.5">
+                        <label htmlFor="login-code" className="metric-label block">Authenticator code</label>
+                        <input
+                          id="login-code"
+                          name="code"
+                          autoComplete="one-time-code"
+                          maxLength={11}
+                          required
+                          autoFocus
+                          value={code}
+                          onChange={(e) => setCode(e.target.value.replace(/[^0-9A-Za-z-]/g, '').toUpperCase())}
+                          className={cn(fieldClass, 'font-mono tracking-[0.3em]')}
+                          disabled={loading}
+                        />
+                        <p className="text-xs text-foreground-subtle">
+                          Lost your phone? Enter one of your recovery codes instead.
+                        </p>
+                      </div>
+                    )}
+
+                    <Button type="submit" className="w-full gap-2" disabled={loading}>
+                      {loading && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+                      {loading ? 'Signing in…' : 'Sign in'}
+                    </Button>
+                  </form>
+
+                  {googleConfigured && !googlePending && (
+                    <>
+                      <div className="my-5 flex items-center gap-3 text-xs text-foreground-subtle" aria-hidden="true">
+                        <span className="h-px flex-1 bg-border" />
+                        or
+                        <span className="h-px flex-1 bg-border" />
+                      </div>
+                      <Button type="button" variant="outline" className="w-full gap-2" onClick={startGoogle} disabled={loading}>
+                        <GoogleMark />
+                        Sign in with Google
+                      </Button>
+                    </>
+                  )}
+
+                  <p className="mt-6 border-t border-border pt-4 text-center text-xs leading-relaxed text-foreground-subtle">
+                    The initial account is created from <code className="font-mono">ADMIN_PASSWORD</code> on
+                    first run. All actions are recorded in the audit trail.
+                  </p>
+                </div>
+              )}
+            </div>
+          </motion.div>
+
+          <section aria-label="Weigh a sign-in" className="min-w-0">
+            <SignInScale />
+          </section>
+        </main>
+      </div>
+
+      <WhatItDoes demo={Boolean(demo?.enabled)} />
     </div>
+  );
+}
+
+/** What the program really does and does not do. The README's table is the longer version. */
+function WhatItDoes({ demo }: { demo: boolean }) {
+  return (
+    <section className="mx-auto max-w-[1360px] px-5 py-16 sm:px-8 sm:py-24">
+      <h2 className="max-w-[18ch] text-balance text-3xl font-semibold leading-tight tracking-tight sm:text-5xl">
+        What is real, and what is not
+      </h2>
+      <div className="mt-10 grid gap-x-16 gap-y-12 lg:grid-cols-[minmax(0,7fr)_minmax(0,4fr)]">
+        <dl className="divide-y divide-border border-y border-border">
+          {[
+            ['Findings from AWS and Google Cloud', demo
+              ? 'Send yourself a sample GuardDuty or Security Command Center finding. It goes through the same parser as a real one and appears in the incident log while you watch, and on the map if it carries a location.'
+              : 'GuardDuty and Security Command Center findings are parsed as they arrive, and placed on a map where the source gave a location.'],
+            ['Trust scores', 'Worked out from what each session recorded, by the formula on the scale above. Ending a session stops its access at once.'],
+            ['Post-quantum cryptography', 'ML-KEM-768 and ML-DSA-65 run for real on the server, including a tampered message that has to fail.'],
+            ['Anomaly detection', 'Written rules with fixed weights. It is not a trained model and does not claim to be.'],
+          ].map(([name, text]) => (
+            <div key={name} className="grid gap-x-8 gap-y-1 py-5 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+              <dt className="text-lg font-medium leading-snug">{name}</dt>
+              <dd className="leading-relaxed text-foreground-muted">{text}</dd>
+            </div>
+          ))}
+        </dl>
+        <div>
+          <h3 className="text-lg font-medium">What it does not do</h3>
+          <ul className="mt-3 list-disc space-y-3 pl-5 leading-relaxed text-foreground-muted">
+            <li>It blocks nothing. Policies are recorded and can be tried out, but CloudSentinel does not stand in front of a network.</li>
+            <li>It cannot check secure hardware. Those pages say so instead of showing a result.</li>
+            <li>It is a student portfolio project, not a product to protect a company with.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
   );
 }
 

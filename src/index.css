@@ -67,14 +67,69 @@
     @apply rounded-card border border-border bg-surface shadow-card;
   }
 
-  /** Frosted variant for panels layered over content. */
-  .surface-glass {
-    @apply rounded-card border shadow-card;
-    background: hsl(var(--glass-bg));
-    border-color: hsl(var(--glass-border));
-    backdrop-filter: blur(var(--glass-blur));
-    -webkit-backdrop-filter: blur(var(--glass-blur));
+  /** A row of figures: one surface, divided by hairlines. */
+  .stat-row {
+    @apply grid gap-px overflow-hidden rounded-card border border-border bg-border shadow-card;
   }
+
+  /* ---- The balance ------------------------------------------ */
+  .trust-balance {
+    @apply relative w-full min-w-0;
+  }
+  .trust-balance canvas {
+    @apply absolute inset-0;
+    touch-action: pan-y;
+  }
+  .trust-balance[data-state='loading'] .trust-caption { opacity: 0; }
+  .trust-balance[data-state='none'] canvas { display: none !important; } /* three.js sets display inline */
+  /* Without 3D the two captions are the comparison. */
+  .trust-balance[data-state='none'] {
+    @apply flex items-end gap-10;
+    height: auto;
+  }
+  .trust-caption {
+    @apply whitespace-nowrap text-center text-sm leading-tight;
+    transition: opacity var(--duration-slow) var(--ease-out);
+  }
+  .trust-caption strong { @apply block text-2xl font-semibold tabular-nums; }
+  .trust-balance:not([data-state='none']) .trust-caption { @apply absolute left-0 top-0; }
+  .trust-balance[data-state='none'] .trust-caption strong { @apply text-5xl; }
+
+  /* One of a few: radio buttons drawn as a strip. */
+  .choice {
+    @apply flex rounded-lg p-1;
+    background: hsl(var(--sky-ink) / 0.09);
+  }
+  .choice label { @apply relative min-w-0 flex-auto cursor-pointer; }
+  .choice input { @apply absolute inset-0 m-0 h-full w-full cursor-pointer opacity-0; }
+  .choice span {
+    @apply flex min-h-9 items-center justify-center rounded-md px-2 text-center text-sm leading-tight text-sky-ink;
+    transition: background-color var(--duration-fast) var(--ease-out);
+  }
+  .choice label:hover span { background: hsl(var(--sky-ink) / 0.07); }
+  .choice input:checked + span { @apply bg-sky-ink font-medium text-white; }
+  .choice input:focus-visible + span { outline: 2px solid hsl(var(--sky-ink)); outline-offset: 2px; }
+  @media (pointer: coarse) {
+    .choice span { min-height: 44px; }
+  }
+
+  @media (forced-colors: active) {
+    .choice input:checked + span,
+    [aria-pressed='true'] {
+      forced-color-adjust: none;
+      background: Highlight;
+      color: HighlightText;
+    }
+  }
+
+  .start-button {
+    @apply inline-flex min-h-14 items-center justify-center gap-3 rounded-lg border border-transparent bg-sky-ink px-8 text-lg font-medium text-white;
+    transition: background-color var(--duration-fast) var(--ease-out), transform var(--duration-fast) var(--ease-out);
+  }
+  .start-button:hover { background: hsl(219 60% 24%); }
+  .start-button:active { transform: scale(0.98); }
+  .start-button:disabled { opacity: 0.75; }
+  .start-button:focus-visible { outline: 3px solid hsl(var(--sky-ink)); outline-offset: 3px; box-shadow: none; }
 
   /** Terminal-style console used by the PQC transcript. */
   .surface-console {
@@ -95,7 +150,7 @@
 
   /** Section heading shared by every page header. */
   .page-title {
-    @apply text-3xl font-bold tracking-tight text-foreground sm:text-4xl;
+    @apply text-3xl font-semibold leading-tight tracking-tight text-foreground sm:text-4xl;
   }
 
   .page-subtitle {
@@ -104,11 +159,11 @@
 
   /** Label above a metric or field. Sentence case, readable at a distance. */
   .metric-label {
-    @apply text-xs font-semibold text-foreground-muted;
+    @apply text-xs font-medium text-foreground-muted;
   }
 
   .metric-value {
-    @apply font-mono text-3xl font-bold tabular-nums tracking-tight text-foreground;
+    @apply font-sans text-3xl font-semibold tabular-nums tracking-tight text-foreground;
   }
 }
 
@@ -121,12 +176,6 @@
 }
 
 @layer utilities {
-  /* Subtle dot grid behind page content. */
-  .bg-dot-grid {
-    background-image: radial-gradient(hsl(var(--border-strong) / 0.35) 1px, transparent 1px);
-    background-size: 20px 20px;
-  }
-
   /* Horizontal scroll container for wide tables on narrow viewports. */
   .scroll-x {
     @apply overflow-x-auto;

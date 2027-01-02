@@ -99,7 +99,7 @@ export default function Threats() {
   return (
     <motion.div variants={pageVariants(reduced)} initial="initial" animate="animate" className="space-y-6">
       <PageHeader
-        title="Threat Intelligence"
+        title="Threats"
         subtitle={`${activeThreats.length} active incident${activeThreats.length === 1 ? '' : 's'} ingested from cloud security findings`}
         actions={
           <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching} className="gap-1.5">
@@ -121,7 +121,7 @@ export default function Threats() {
                 onClick={() => setMapRange(r.key)}
                 aria-pressed={mapRange === r.key}
                 className={cn(
-                  'rounded-sm px-2.5 py-1 text-xs font-bold transition-colors duration-fast',
+                  'rounded-sm px-2.5 py-1 text-xs font-semibold transition-colors duration-fast',
                   mapRange === r.key ? 'bg-primary text-primary-foreground' : 'text-foreground-muted hover:text-foreground'
                 )}
               >
@@ -236,7 +236,7 @@ export default function Threats() {
                     onClick={() => setSeverityFilter(sev)}
                     aria-pressed={severityFilter === sev}
                     className={cn(
-                      'rounded-sm px-2.5 py-1 text-xs font-bold capitalize transition-colors duration-fast',
+                      'rounded-sm px-2.5 py-1 text-xs font-semibold capitalize transition-colors duration-fast',
                       severityFilter === sev
                         ? 'bg-primary text-primary-foreground'
                         : 'text-foreground-muted hover:text-foreground'
@@ -475,7 +475,7 @@ function SeverityDonut({ counts, total }: { counts: Record<Severity, number>; to
             strokeWidth="12"
             strokeDasharray={`${length} ${CIRCUMFERENCE - length}`}
             strokeDashoffset={-segOffset}
-            className="transition-all duration-slow ease-out"
+            className="transition-[stroke-dashoffset] duration-slow ease-out"
           />
         ))}
       </svg>

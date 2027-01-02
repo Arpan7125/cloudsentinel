@@ -48,6 +48,13 @@ export default {
         danger: { DEFAULT: withAlpha('--danger'), soft: withAlpha('--danger-soft') },
         info: { DEFAULT: withAlpha('--info'), soft: withAlpha('--info-soft') },
         neutral: { DEFAULT: withAlpha('--neutral'), soft: withAlpha('--neutral-soft') },
+        sky: { DEFAULT: withAlpha('--sky'), ink: withAlpha('--sky-ink'), muted: withAlpha('--sky-muted') },
+        part: {
+          identity: withAlpha('--part-identity'),
+          device: withAlpha('--part-device'),
+          behaviour: withAlpha('--part-behaviour'),
+          network: withAlpha('--part-network'),
+        },
         severity: {
           critical: withAlpha('--severity-critical'),
           'critical-soft': withAlpha('--severity-critical-soft'),
@@ -84,9 +91,6 @@ export default {
         raised: 'var(--shadow-raised)',
         overlay: 'var(--shadow-overlay)',
       },
-      backdropBlur: {
-        glass: 'var(--glass-blur)',
-      },
       transitionTimingFunction: {
         standard: 'var(--ease-standard)',
         out: 'var(--ease-out)',
@@ -95,25 +99,6 @@ export default {
         fast: 'var(--duration-fast)',
         base: 'var(--duration-base)',
         slow: 'var(--duration-slow)',
-      },
-      keyframes: {
-        'accordion-down': {
-          from: { height: '0' },
-          to: { height: 'var(--radix-accordion-content-height)' },
-        },
-        'accordion-up': {
-          from: { height: 'var(--radix-accordion-content-height)' },
-          to: { height: '0' },
-        },
-        shimmer: {
-          '0%': { backgroundPosition: '-200% 0' },
-          '100%': { backgroundPosition: '200% 0' },
-        },
-      },
-      animation: {
-        'accordion-down': 'accordion-down var(--duration-base) var(--ease-standard)',
-        'accordion-up': 'accordion-up var(--duration-base) var(--ease-standard)',
-        shimmer: 'shimmer 2s linear infinite',
       },
     },
   },

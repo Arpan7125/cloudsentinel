@@ -41,7 +41,7 @@ export default function PqcStatus() {
   return (
     <motion.div variants={pageVariants(reduced)} initial="initial" animate="animate" className="space-y-6">
       <PageHeader
-        title="Post-Quantum Cryptography"
+        title="Post-quantum cryptography"
         subtitle="NIST-standardised primitives executed in-process, with measured sizes and timings"
         actions={
           <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching} className="gap-1.5">
@@ -305,7 +305,7 @@ function MeasurementPanel({
 function ReferenceNote({ title, body }: { title: string; body: string }) {
   return (
     <div className="rounded-md border border-border bg-surface-sunken p-3">
-      <h4 className="text-xs font-semibold text-foreground">{title}</h4>
+      <h3 className="text-xs font-semibold text-foreground">{title}</h3>
       <p className="mt-1.5 text-xs leading-relaxed text-foreground-muted">{body}</p>
     </div>
   );

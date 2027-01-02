@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ShieldCheck, ShieldAlert, RefreshCw, Users, Ban, X } from 'lucide-react';
+import { ShieldAlert, RefreshCw, Users, Ban, X } from 'lucide-react';
 import { motion, useReducedMotion, AnimatePresence } from 'framer-motion';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
@@ -10,9 +10,12 @@ import { formatRelativeTime, cn } from '@/lib/utils';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { MetricValue } from '@/components/shared/NotConfigured';
 import { TableSkeleton } from '@/components/shared/Skeleton';
+import { SessionScale } from '@/components/shared/SessionScale';
+import { TrustBar } from '@/components/shared/TrustBar';
+import { HIGH_RISK, pointsOf } from '@/lib/trust';
 import { PageHeader, SectionCard } from '@/components/shared/PageHeader';
 import { StatCard } from '@/components/shared/StatCard';
-import { pageVariants, listVariants, alertVariants } from '@/lib/motion';
+import { pageVariants, alertVariants } from '@/lib/motion';
 
 /**
  * Zero-Trust sessions.
@@ -56,16 +59,16 @@ export default function Sessions() {
   // rather than a confident zero.
   const activeCount = sessions ? active.length : null;
   const compliant = sessions ? active.filter((s) => s.deviceStatus === 'compliant').length : null;
-  const highRisk = sessions ? active.filter((s) => s.trustScore < 60).length : null;
+  const highRisk = sessions ? active.filter((s) => s.trustScore < HIGH_RISK).length : null;
 
   const trustTone = (score: number) =>
-    score >= 80 ? 'text-success' : score >= 50 ? 'text-warning' : 'text-danger';
+    score >= 80 ? 'text-success' : score >= HIGH_RISK ? 'text-warning' : 'text-danger';
 
   return (
     <motion.div variants={pageVariants(reduced)} initial="initial" animate="animate" className="space-y-6">
       <PageHeader
-        title="Zero-Trust Sessions"
-        subtitle="Continuous trust evaluation across active sessions"
+        title="Sessions"
+        subtitle="Who is signed in, and how far each session can be trusted"
         actions={
           <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching} className="gap-1.5">
             <RefreshCw className={cn('h-3.5 w-3.5', isFetching && 'animate-spin')} aria-hidden="true" />
@@ -74,45 +77,34 @@ export default function Sessions() {
         }
       />
 
-      <motion.div
-        variants={listVariants(reduced)}
-        initial="initial"
-        animate="animate"
-        className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
-      >
+      {active.length > 0 && <SessionScale sessions={active} ownId={ownId} />}
+
+      <div className="stat-row sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           title="Active sessions"
           value={activeCount}
-          icon={Users}
-          accent="primary"
           loading={isLoading}
           hint="Currently under evaluation"
         />
         <StatCard
           title="Mean trust score"
           value={avgTrust}
-          icon={ShieldCheck}
-          accent="success"
           loading={isLoading}
           hint="Across active sessions"
         />
         <StatCard
           title="Compliant devices"
           value={compliant}
-          icon={ShieldCheck}
-          accent="accent"
           loading={isLoading}
           hint="Device posture reported as compliant"
         />
         <StatCard
           title="High risk"
           value={highRisk}
-          icon={ShieldAlert}
-          accent="danger"
           loading={isLoading}
           hint="Trust score below 60"
         />
-      </motion.div>
+      </div>
 
       <div
         className="flex items-start gap-3 rounded-card border border-info/25 bg-info-soft px-4 py-3 text-xs text-info"
@@ -170,7 +162,7 @@ export default function Sessions() {
                   <TableHead>Status</TableHead>
                   <TableHead className="hidden md:table-cell">Device</TableHead>
                   <TableHead className="hidden lg:table-cell">MFA</TableHead>
-                  <TableHead className="hidden lg:table-cell">Location</TableHead>
+                  <TableHead className="hidden xl:table-cell">Location</TableHead>
                   <TableHead className="action-cell">Actions</TableHead>
                 </TableRow>
               </TableHeader>
@@ -191,9 +183,12 @@ export default function Sessions() {
                     </TableCell>
 
                     <TableCell>
-                      <span className={cn('font-mono text-sm font-bold tabular-nums', trustTone(session.trustScore))}>
-                        {session.trustScore}
-                      </span>
+                      <div className="flex items-center gap-3 xl:min-w-[9rem]">
+                        <span className={cn('w-7 text-right font-medium tabular-nums', trustTone(session.trustScore))}>
+                          {session.trustScore}
+                        </span>
+                        {session.subScores && <TrustBar points={pointsOf(session.subScores)} className="min-w-16 flex-1 max-xl:hidden" />}
+                      </div>
                     </TableCell>
 
                     <TableCell>
@@ -218,7 +213,7 @@ export default function Sessions() {
                       {session.mfaStatus}
                     </TableCell>
 
-                    <TableCell className="hidden text-xs text-foreground-muted lg:table-cell">
+                    <TableCell className="hidden text-xs text-foreground-muted xl:table-cell">
                       <MetricValue value={session.location} />
                     </TableCell>
 
@@ -268,30 +263,10 @@ export default function Sessions() {
             </div>
 
             <div className="mt-5 grid gap-6 lg:grid-cols-[auto_1fr]">
-              <div className="flex flex-col items-center gap-2">
-                <div className="relative flex h-28 w-28 items-center justify-center">
-                  <svg className="absolute h-full w-full -rotate-90" viewBox="0 0 100 100" aria-hidden="true">
-                    <circle cx="50" cy="50" r="40" fill="none" stroke="hsl(var(--border))" strokeWidth="8" />
-                    <circle
-                      cx="50" cy="50" r="40" fill="none"
-                      stroke={
-                        selectedSession.trustScore >= 80
-                          ? 'hsl(var(--success))'
-                          : selectedSession.trustScore >= 50
-                            ? 'hsl(var(--warning))'
-                            : 'hsl(var(--danger))'
-                      }
-                      strokeWidth="8"
-                      strokeLinecap="round"
-                      strokeDasharray="251"
-                      strokeDashoffset={251 - (251 * selectedSession.trustScore) / 100}
-                      className="transition-all duration-slow ease-out"
-                    />
-                  </svg>
-                  <span className={cn('metric-value text-2xl', trustTone(selectedSession.trustScore))}>
-                    {selectedSession.trustScore}
-                  </span>
-                </div>
+              <div className="flex flex-col items-start gap-1">
+                <span className={cn('metric-value text-5xl', trustTone(selectedSession.trustScore))}>
+                  {selectedSession.trustScore}
+                </span>
                 <p className="metric-label">Trust score</p>
               </div>
 

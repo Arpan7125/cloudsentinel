@@ -12,23 +12,24 @@ import { useWebSocket } from '@/hooks/useWebSocket';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { useAlertRecipient, useDemoStatus, useSaveAlertRecipient } from '@/hooks/useApi';
 import { BASE_URL } from '@/lib/api-client';
+import { DemoBanner } from '@/components/layout/DemoBanner';
 import { ThemeToggle } from '@/components/layout/ThemeToggle';
 import { queryClient } from '@/lib/queryClient';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 
-const routeLabels: Record<string, { title: string; description: string }> = {
-  '/overview': { title: 'Overview', description: 'Security posture at a glance' },
-  '/threats': { title: 'Threats', description: 'Ingested threat intelligence' },
-  '/zta-policies': { title: 'ZTA Policies', description: 'Zero-Trust access policies' },
-  '/attestation': { title: 'Attestation', description: 'Hardware integrity verification' },
-  '/sessions': { title: 'Sessions', description: 'Identity-aware access monitoring' },
-  '/workloads': { title: 'TEE Workloads', description: 'Confidential-computing workloads' },
-  '/pqc-status': { title: 'PQC Status', description: 'Post-quantum cryptography' },
-  '/compliance': { title: 'Compliance', description: 'Control assessments' },
-  '/predictions': { title: 'Anomaly Detection', description: 'Heuristic scoring' },
-  '/audit-log': { title: 'Audit Log', description: 'Recorded activity trail' },
-  '/account': { title: 'Account', description: 'Sign-in security' },
+const routeTitles: Record<string, string> = {
+  '/overview': 'Overview',
+  '/threats': 'Threats',
+  '/zta-policies': 'Policies',
+  '/attestation': 'Attestation',
+  '/sessions': 'Sessions',
+  '/workloads': 'Workloads',
+  '/pqc-status': 'Post-quantum',
+  '/compliance': 'Compliance',
+  '/predictions': 'Anomaly detection',
+  '/audit-log': 'Audit log',
+  '/account': 'Account',
 };
 
 const wsTone = {
@@ -58,7 +59,10 @@ export function Header() {
     setEmailDraft(recipient?.email ?? '');
   }, [recipient?.email]);
 
-  const currentRoute = routeLabels[location.pathname] ?? { title: 'CloudSentinel', description: '' };
+  const title = routeTitles[location.pathname];
+  useEffect(() => {
+    document.title = title ? `${title} | CloudSentinel` : 'CloudSentinel';
+  }, [title]);
   const tone = wsTone[wsStatus];
 
   const initials = user
@@ -94,7 +98,7 @@ export function Header() {
   };
 
   return (
-    <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border bg-surface px-4">
+    <header className="sticky top-0 z-20 flex h-16 shrink-0 items-center justify-between gap-4 border-b border-border bg-surface px-4">
       <div className="flex min-w-0 items-center gap-3">
         <Button
           variant="ghost"
@@ -106,12 +110,8 @@ export function Header() {
           <Menu className="h-4 w-4" aria-hidden="true" />
         </Button>
 
-        <div className="min-w-0">
-          <h1 className="truncate text-sm font-semibold leading-none text-foreground">{currentRoute.title}</h1>
-          {currentRoute.description && (
-            <p className="mt-0.5 truncate text-xs text-foreground-muted">{currentRoute.description}</p>
-          )}
-        </div>
+        <span className="truncate font-semibold max-[359px]:hidden lg:hidden">CloudSentinel</span>
+        <DemoBanner className="hidden lg:flex" />
       </div>
 
       <div className="flex shrink-0 items-center gap-1">
@@ -129,7 +129,7 @@ export function Header() {
           </DropdownMenuTrigger>
 
           <DropdownMenuContent align="end" className="w-56">
-            <DropdownMenuLabel className="text-xs font-bold text-foreground-subtle">
+            <DropdownMenuLabel className="text-xs font-semibold text-foreground-subtle">
               Event stream
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
@@ -146,7 +146,7 @@ export function Header() {
             )}
 
             <DropdownMenuSeparator />
-            <DropdownMenuLabel className="text-xs font-bold text-foreground-subtle">
+            <DropdownMenuLabel className="text-xs font-semibold text-foreground-subtle">
               Alert recipient
             </DropdownMenuLabel>
             {demo?.enabled ? (
@@ -191,7 +191,7 @@ export function Header() {
               className="flex items-center gap-2 rounded-md px-2 py-1 transition-colors duration-fast hover:bg-surface-sunken"
             >
               <Avatar className="h-7 w-7 border border-border">
-                <AvatarFallback className="bg-primary text-xs font-bold text-primary-foreground">
+                <AvatarFallback className="bg-surface-sunken text-xs font-medium text-foreground">
                   {initials}
                 </AvatarFallback>
               </Avatar>

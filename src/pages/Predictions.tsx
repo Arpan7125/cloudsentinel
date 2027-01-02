@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Brain, RefreshCw, Database, Play, Info, ShieldQuestion } from 'lucide-react';
+import { Brain, RefreshCw, Play, Info, ShieldQuestion } from 'lucide-react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
@@ -18,7 +18,7 @@ import { MetricValue } from '@/components/shared/NotConfigured';
 import { TableSkeleton, Skeleton } from '@/components/shared/Skeleton';
 import { PageHeader, SectionCard } from '@/components/shared/PageHeader';
 import { StatCard } from '@/components/shared/StatCard';
-import { pageVariants, listVariants } from '@/lib/motion';
+import { pageVariants } from '@/lib/motion';
 
 const severityTone: Record<string, string> = {
   High: 'bg-severity-high-soft text-severity-high border-severity-high/25',
@@ -67,7 +67,7 @@ export default function Predictions() {
   return (
     <motion.div variants={pageVariants(reduced)} initial="initial" animate="animate" className="space-y-6">
       <PageHeader
-        title="Anomaly Detection"
+        title="Anomaly detection"
         subtitle="Rule-based heuristic scoring over active sessions and ingested threats"
         actions={
           <Button variant="outline" size="sm" onClick={() => refetch()} disabled={isFetching} className="gap-1.5">
@@ -91,25 +91,16 @@ export default function Predictions() {
         </p>
       </div>
 
-      <motion.div
-        variants={listVariants(reduced)}
-        initial="initial"
-        animate="animate"
-        className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
-      >
+      <div className="stat-row sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           title="Findings recorded"
           value={tally ? tally.total : null}
-          icon={Database}
-          accent="primary"
           loading={isLoading}
           hint="All findings so far"
         />
         <StatCard
           title="Reviewed"
           value={tally ? tally.reviewed : null}
-          icon={Brain}
-          accent="accent"
           loading={tallyLoading}
           hint="Findings with a recorded outcome"
         />
@@ -117,20 +108,16 @@ export default function Predictions() {
           title="Agreement rate"
           value={tally?.agreementRate ?? null}
           suffix="%"
-          icon={Brain}
-          accent="success"
           loading={tallyLoading}
           hint="Shown once findings are reviewed"
         />
         <StatCard
           title="Current score"
           value={assessment?.available ? assessment.score : null}
-          icon={ShieldQuestion}
-          accent="warning"
           loading={assessmentLoading}
           hint={assessment?.available ? 'Live heuristic score' : 'No telemetry to score'}
         />
-      </motion.div>
+      </div>
 
       <div className="grid gap-6 xl:grid-cols-3">
         {/* Live derivation — shows exactly how the score was produced. */}
@@ -161,7 +148,7 @@ export default function Predictions() {
                     </div>
                     <div className="h-1.5 overflow-hidden rounded-full bg-surface-sunken">
                       <div
-                        className="h-full rounded-full bg-primary transition-all duration-slow ease-out"
+                        className="h-full rounded-full bg-primary transition-[width] duration-slow ease-out"
                         style={{ width: `${assessment.components[key]}%` }}
                       />
                     </div>
@@ -253,7 +240,7 @@ export default function Predictions() {
                       {simulate.data.deniedSessions.map((s) => (
                         <TableRow key={s.sessionId}>
                           <TableCell className="text-xs font-medium text-foreground">{s.username}</TableCell>
-                          <TableCell className="font-mono text-xs font-bold text-danger">{s.trustScore}</TableCell>
+                          <TableCell className="font-mono text-xs font-semibold text-danger">{s.trustScore}</TableCell>
                           <TableCell className="hidden font-mono text-xs text-foreground-muted sm:table-cell">{s.subScores.identity}</TableCell>
                           <TableCell className="hidden font-mono text-xs text-foreground-muted sm:table-cell">{s.subScores.device}</TableCell>
                           <TableCell className="hidden font-mono text-xs text-foreground-muted md:table-cell">{s.subScores.behavior}</TableCell>
@@ -307,14 +294,14 @@ export default function Predictions() {
                     <TableCell>
                       <span
                         className={cn(
-                          'rounded-sm border px-2 py-0.5 text-xs font-bold',
+                          'rounded-sm border px-2 py-0.5 text-xs font-semibold',
                           severityTone[f.predictedSeverity]
                         )}
                       >
                         {f.predictedSeverity}
                       </span>
                     </TableCell>
-                    <TableCell className="font-mono text-xs font-bold text-foreground">
+                    <TableCell className="font-mono text-xs font-semibold text-foreground">
                       <MetricValue value={f.confidence} />
                     </TableCell>
                     <TableCell className="hidden font-mono text-xs text-foreground-muted md:table-cell">

@@ -1,18 +1,21 @@
 import {
-  ShieldAlert, Lock, BadgeCheck, KeyRound, Activity, Clock, Users, ClipboardCheck, UserRound, type LucideIcon,
+  ShieldAlert, Lock, BadgeCheck, KeyRound, Activity, Clock, ClipboardCheck, UserRound, type LucideIcon,
 } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
 import { StatCard } from '@/components/shared/StatCard';
 import { ThreatChart } from '@/components/shared/ThreatChart';
 import { SeverityBadge } from '@/components/shared/SeverityBadge';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { useOverviewStats, useThreatTimeline, useActivityEvents } from '@/hooks/useSecurityData';
+import { TrustBar, TrustParts } from '@/components/shared/TrustBar';
+import { pointsOf } from '@/lib/trust';
+import { useOverviewStats, useThreatTimeline, useActivityEvents, useTrustPosture } from '@/hooks/useSecurityData';
 import { formatRelativeTime } from '@/lib/utils';
 import { MetricValue } from '@/components/shared/NotConfigured';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { Skeleton } from '@/components/shared/Skeleton';
 import { PageHeader, SectionCard } from '@/components/shared/PageHeader';
-import { pageVariants, listVariants } from '@/lib/motion';
+import { pageVariants } from '@/lib/motion';
 import type { ActivityEvent } from '@/types/security';
 
 const eventTypeIcon: Record<ActivityEvent['type'], LucideIcon> = {
@@ -42,23 +45,17 @@ export default function Overview() {
   return (
     <motion.div variants={pageVariants(reduced)} initial="initial" animate="animate" className="space-y-6">
       <PageHeader
-        title="Security Overview"
-        subtitle="Live posture across sessions, policies and ingested findings"
+        title="Overview"
+        subtitle="Findings, policies and trust, as they stand now"
       />
 
-      <motion.div
-        variants={listVariants(reduced)}
-        initial="initial"
-        animate="animate"
-        className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
-      >
+      <div className="stat-row sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           id="stat-active-threats"
           title="Active threats"
           value={stats?.activeThreats ?? null}
           change={stats?.activeThreatsChange}
-          icon={ShieldAlert}
-          accent="danger"
+          changeLabel="detected than in the 24 hours before"
           loading={statsLoading}
           hint="Needs 48h of history for a trend"
         />
@@ -66,8 +63,6 @@ export default function Overview() {
           id="stat-policies-enforced"
           title="Policies enabled"
           value={stats?.policiesEnforced ?? null}
-          icon={Lock}
-          accent="primary"
           loading={statsLoading}
           hint="Recorded policies switched on"
         />
@@ -76,8 +71,6 @@ export default function Overview() {
           title="Attestation health"
           value={stats?.attestationHealth ?? null}
           suffix="%"
-          icon={BadgeCheck}
-          accent="success"
           loading={statsLoading}
           hint="Not available: no attestation client"
         />
@@ -86,19 +79,16 @@ export default function Overview() {
           title="PQC migration"
           value={stats?.pqcCoverage ?? null}
           suffix="%"
-          icon={KeyRound}
-          accent="accent"
           loading={statsLoading}
           hint="Across services you have registered"
         />
-      </motion.div>
+      </div>
 
       <div className="grid gap-6 xl:grid-cols-3">
         <SectionCard
           className="xl:col-span-2"
           title="Threat activity"
           description="Ingested incidents over the past 7 days, by severity"
-          actions={<Activity className="h-4 w-4 text-primary" aria-hidden="true" />}
         >
           {timelineLoading ? (
             <Skeleton className="h-64" />
@@ -119,7 +109,6 @@ export default function Overview() {
         <SectionCard
           title="Recent activity"
           description="Threat detections and audited actions"
-          actions={<Clock className="h-4 w-4 text-primary" aria-hidden="true" />}
           bodyClassName="p-0"
         >
           <ScrollArea className="h-72 px-4">
@@ -171,15 +160,32 @@ export default function Overview() {
         </SectionCard>
       </div>
 
-      <div className="surface-card flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs text-foreground-muted">
-        <p className="flex items-center gap-2">
-          <Users className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-          <span>
-            <MetricValue value={stats?.activeSessions ?? null} /> active session
-            {stats?.activeSessions === 1 ? '' : 's'} under continuous trust evaluation
-          </span>
-        </p>
-      </div>
+      <MeanTrust />
     </motion.div>
+  );
+}
+
+/** The mean trust score, with a way to the page that weighs each session. */
+function MeanTrust() {
+  const { data: posture } = useTrustPosture();
+  const { identity, device, behavior, network, total } = posture ?? {};
+  const points = identity != null && device != null && behavior != null && network != null
+    ? pointsOf({ identity, device, behavior, network })
+    : null;
+
+  return (
+    <SectionCard title="Trust" description="Mean score of the active sessions, out of 100, rounded. The tick marks the high-risk line.">
+      <div className="grid items-center gap-x-10 gap-y-5 md:grid-cols-[auto_minmax(0,1fr)_16rem]">
+        <p className="metric-value text-5xl"><MetricValue value={total ?? null} /></p>
+        <div className="min-w-0">
+          {points && <TrustBar points={points} className="h-4" />}
+          <p className="mt-4 text-sm text-foreground-muted">
+            Over {posture?.sessionCount ?? '—'} active session{posture?.sessionCount === 1 ? '' : 's'}.{' '}
+            <Link to="/sessions" className="font-medium text-primary underline underline-offset-4">Weigh each session</Link>
+          </p>
+        </div>
+        {points && <TrustParts points={points} />}
+      </div>
+    </SectionCard>
   );
 }
